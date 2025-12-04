@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Register</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 flex items-center justify-center h-screen">
+    <form id="registerForm" class="bg-white p-6 rounded shadow-md w-96">
+        <h1 class="text-2xl font-bold mb-4">Sign Up</h1>
+        <input type="text" name="username" placeholder="Username" class="w-full p-2 mb-2 border rounded">
+        <input type="email" name="email" placeholder="Email" class="w-full p-2 mb-2 border rounded">
+        <input type="password" name="password" placeholder="Password" class="w-full p-2 mb-2 border rounded">
+        <input type="password" name="password2" placeholder="Confirm Password" class="w-full p-2 mb-2 border rounded">
+        <button type="submit" class="w-full bg-blue-500 text-white p-2 rounded">Register</button>
+    </form>
+
+    <script>
+        const form = document.getElementById('registerForm');
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = Object.fromEntries(new FormData(form).entries());
+            const res = await fetch('/api/auth/register/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(formData)
+            });
+            const data = await res.json();
+            alert(JSON.stringify(data));
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Profile</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 flex items-center justify-center h-screen">
+    <div class="bg-white p-6 rounded shadow-md w-96">
+        <h1 class="text-2xl font-bold mb-4">Profile</h1>
+        <p id="username"></p>
+        <p id="email"></p>
+        <img id="profile_picture" class="w-24 h-24 rounded mt-2" src="" alt="Profile Picture">
+    </div>
+
+    <script>
+        async function loadProfile() {
+            const token = localStorage.getItem('access');
+            const res = await fetch('/api/auth/profile/', {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+            const data = await res.json();
+            document.getElementById('username').innerText = 'Username: ' + data.username;
+            document.getElementById('email').innerText = 'Email: ' + data.email;
+            if(data.profile_picture) {
+                document.getElementById('profile_picture').src = data.profile_picture;
+            }
+        }
+        loadProfile();
+    </script>
+</body>
+</html>

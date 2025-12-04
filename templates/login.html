@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Login</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 flex items-center justify-center h-screen">
+    <form id="loginForm" class="bg-white p-6 rounded shadow-md w-96">
+        <h1 class="text-2xl font-bold mb-4">Login</h1>
+        <input type="text" name="username" placeholder="Username" class="w-full p-2 mb-2 border rounded">
+        <input type="password" name="password" placeholder="Password" class="w-full p-2 mb-4 border rounded">
+        <button type="submit" class="w-full bg-green-500 text-white p-2 rounded">Login</button>
+    </form>
+
+    <script>
+        const form = document.getElementById('loginForm');
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = Object.fromEntries(new FormData(form).entries());
+            const res = await fetch('/api/auth/login/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(formData)
+            });
+            const data = await res.json();
+            if (data.access) {
+                localStorage.setItem('access', data.access);
+                alert('Login successful!');
+            } else {
+                alert(JSON.stringify(data));
+            }
+        });
+    </script>
+</body>
+</html>
