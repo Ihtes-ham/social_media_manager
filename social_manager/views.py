@@ -3,12 +3,17 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from django.contrib.auth import get_user_model
 from django.db.models import Sum
-from datetime import datetime
 
-from .serializers import UserRegisterSerializer, UserProfileSerializer, PostAnalyticsSerializer
-from .models import PostAnalytics
+from .serializers import (
+    UserRegisterSerializer,
+    UserProfileSerializer,
+    PostAnalyticsSerializer,
+    SocialAccountSerializer
+)
+from .models import PostAnalytics, SocialAccount
 
 User = get_user_model()
+
 
 # -----------------------------
 # User Registration API
@@ -34,7 +39,6 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
     serializer_class = UserProfileSerializer
 
     def get_object(self):
-        # Return currently logged-in user
         return self.request.user
 
 
@@ -43,20 +47,20 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
 # -----------------------------
 class AnalyticsListView(generics.ListAPIView):
     """
-    Fetch all post analytics for the logged-in user
+    Fetch all post analytics for the logged-in user.
     Optional filters:
-    - platform (twitter, facebook, instagram, linkedin)
-    - start_date (YYYY-MM-DD)
-    - end_date (YYYY-MM-DD)
+    - platform
+    - start_date
+    - end_date
     """
     serializer_class = PostAnalyticsSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
         user = self.request.user
-        platform = self.request.query_params.get('platform', None)
-        start_date = self.request.query_params.get('start_date', None)
-        end_date = self.request.query_params.get('end_date', None)
+        platform = self.request.query_params.get('platform')
+        start_date = self.request.query_params.get('start_date')
+        end_date = self.request.query_params.get('end_date')
 
         queryset = PostAnalytics.objects.filter(user=user)
 
@@ -74,22 +78,22 @@ class AnalyticsListView(generics.ListAPIView):
 # -----------------------------
 class AnalyticsSummaryView(generics.GenericAPIView):
     """
-    Aggregate metrics for user posts:
-    - total likes
-    - total comments
-    - total shares
-    - total impressions
+    Aggregate post metrics:
+    - total_likes
+    - total_comments
+    - total_shares
+    - total_impressions
     Optional filters:
-    - platform (twitter, facebook, instagram, linkedin)
-    - start_date, end_date
+    - platform
+    - date range
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
         user = request.user
-        platform = request.query_params.get('platform', None)
-        start_date = request.query_params.get('start_date', None)
-        end_date = request.query_params.get('end_date', None)
+        platform = request.query_params.get('platform')
+        start_date = request.query_params.get('start_date')
+        end_date = request.query_params.get('end_date')
 
         queryset = PostAnalytics.objects.filter(user=user)
 
@@ -107,3 +111,39 @@ class AnalyticsSummaryView(generics.GenericAPIView):
         )
 
         return Response(summary)
+
+
+# -----------------------------
+# Social Accounts
+# -----------------------------
+class SocialAccountListView(generics.ListCreateAPIView):
+    """
+    List and create social accounts for the logged-in user
+    """
+    serializer_class = SocialAccountSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return SocialAccount.objects.filter(user=self.request.user)
+
+
+class SocialAccountConnectView(generics.CreateAPIView):
+    """
+    Connect a social media account
+    """
+    serializer_class = SocialAccountSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class SocialAccountDisconnectView(generics.DestroyAPIView):
+    """
+    Disconnect a social account
+    """
+    serializer_class = SocialAccountSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return SocialAccount.objects.filter(user=self.request.user)

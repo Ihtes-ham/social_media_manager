@@ -1,0 +1,39 @@
+<h2>Connect Social Accounts</h2>
+<button onclick="connectAccount('twitter')">Connect Twitter</button>
+<button onclick="connectAccount('facebook')">Connect Facebook</button>
+<button onclick="connectAccount('instagram')">Connect Instagram</button>
+<button onclick="connectAccount('linkedin')">Connect LinkedIn</button>
+
+<h3>Connected Accounts</h3>
+<ul id="account-list"></ul>
+
+<script>
+async function loadAccounts(){
+    const res = await fetch('/api/social-accounts/');
+    const accounts = await res.json();
+    const ul = document.getElementById('account-list');
+    ul.innerHTML = '';
+    accounts.forEach(acc => {
+        const li = document.createElement('li');
+        li.textContent = acc.platform + ' ';
+        const btn = document.createElement('button');
+        btn.textContent = 'Disconnect';
+        btn.onclick = () => disconnectAccount(acc.id);
+        li.appendChild(btn);
+        ul.appendChild(li);
+    });
+}
+loadAccounts();
+
+function connectAccount(platform){
+    alert('Redirect to OAuth flow for ' + platform);
+    // Here implement OAuth redirect and after success call /connect/ API with token
+}
+
+async function disconnectAccount(id){
+    const res = await fetch(`/api/social-accounts/${id}/disconnect/`, { method: 'DELETE' });
+    if(res.status === 204){
+        loadAccounts();
+    }
+}
+</script>
