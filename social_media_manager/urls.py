@@ -16,9 +16,54 @@ Including another URLconf
 """
 
 from django.contrib import admin
-from django.urls import path,include
+from django.urls import path, include
+from rest_framework import permissions
+from drf_yasg.views import get_schema_view
+from drf_yasg import openapi
+
+schema_view = get_schema_view(
+    openapi.Info(
+        title="Social Media Manager API",
+        default_version='v1',
+        description='''
+        AI-Powered Social Media Management Platform API
+
+        ## Features
+        - Multi-platform social media posting (Twitter, Facebook, Instagram, LinkedIn)
+        - Advanced analytics and reporting
+        - AI-powered content recommendations
+        - Team collaboration and role management
+        - Automated engagement and comment management
+        - Growth tracking and competitor analysis
+        - Post scheduling and queue management
+
+        ## Authentication
+        This API uses JWT (JSON Web Token) authentication.
+
+        1. Register: POST /api/auth/register/
+        2. Login: POST /api/auth/login/ (returns access and refresh tokens)
+        3. Use access token in Authorization header: `Bearer <token>`
+        4. Refresh token: POST /api/auth/token/refresh/
+
+        ## Rate Limits
+        - Anonymous: 100 requests/day
+        - Authenticated: 1000 requests/day
+        - Burst: 60 requests/minute
+        ''',
+        terms_of_service="https://www.yourapp.com/terms/",
+        contact=openapi.Contact(email="support@yourapp.com"),
+        license=openapi.License(name="Proprietary"),
+    ),
+    public=True,
+    permission_classes=(permissions.AllowAny,),
+)
 
 urlpatterns = [
     path("admin/", admin.site.urls),
-    path('api/auth/', include('social_manager.urls')),
+    path('api/', include('social_manager.urls')),
+
+    # API Documentation
+    path('swagger<format>/', schema_view.without_ui(cache_timeout=0), name='schema-json'),
+    path('swagger/', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
+    path('redoc/', schema_view.with_ui('redoc', cache_timeout=0), name='schema-redoc'),
 ]
