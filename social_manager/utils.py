@@ -63,7 +63,7 @@ class OAuthHandler:
         elif platform == 'linkedin':
             scopes = [
                 'w_member_social',
-                'r_liteprofile',
+                'profile',
                 'openid',
                 'profile',
                 'email'
@@ -265,14 +265,14 @@ class OAuthHandler:
     def fetch_linkedin_profile(access_token):
         headers = {'Authorization': f'Bearer {access_token}'}
         data = requests.get(
-            "https://api.linkedin.com/v2/me",
+            "https://api.linkedin.com/v2/userinfo",
             headers=headers,
             timeout=15
         ).json()
 
         return {
-            "social_id": data.get('id'),
-            "username": f"{data.get('localizedFirstName', '')} {data.get('localizedLastName', '')}".strip()
+            "social_id": data.get('sub'),
+            "username": data.get('name', data.get('email', 'LinkedIn User'))
         }
 
     @staticmethod

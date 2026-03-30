@@ -347,6 +347,7 @@ class OrganizationMember(models.Model):
     ROLE_CHOICES = [
         ('owner', 'Owner'),
         ('admin', 'Administrator'),
+        ('manager', 'Manager'),
         ('editor', 'Editor'),
         ('viewer', 'Viewer'),
     ]
@@ -903,3 +904,20 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f"{self.user.username if self.user else 'System'} - {self.action} at {self.timestamp}"
+
+class OrganizationInvitation(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name='invitations')
+    invited_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='sent_invitations')
+    email = models.EmailField()
+    role = models.CharField(max_length=50, default='viewer')
+    token = models.CharField(max_length=64, unique=True)
+    accepted = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def is_expired(self):
+        from django.utils import timezone
+        return timezone.now() > self.expires_at

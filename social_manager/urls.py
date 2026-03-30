@@ -1,6 +1,5 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-
 from .views import (
     # Core views
     UserRegisterView,
@@ -33,11 +32,14 @@ from .views import (
     # Performance Reports
     GeneratePerformanceReportView,
     PerformanceReportListView,
+    PerformanceReportDetailView,
+    PerformanceReportDownloadView,
 
     # Organization & Team Management
     OrganizationListCreateView,
     OrganizationDetailView,
     InviteTeamMemberView,
+    AcceptInviteView,
     RemoveTeamMemberView,
     UpdateMemberRoleView,
 
@@ -113,6 +115,8 @@ urlpatterns = [
 
     path('reports/', PerformanceReportListView.as_view(), name='reports-list'),
     path('reports/generate/', GeneratePerformanceReportView.as_view(), name='reports-generate'),
+    path('reports/<int:pk>/', PerformanceReportDetailView.as_view(), name='reports-detail'),
+    path('reports/<int:pk>/download/', PerformanceReportDownloadView.as_view(), name='reports-download'),
 
     # ========================================
     # ORGANIZATION & TEAM MANAGEMENT
@@ -120,6 +124,7 @@ urlpatterns = [
     path('organizations/', OrganizationListCreateView.as_view(), name='organization-list'),
     path('organizations/<int:pk>/', OrganizationDetailView.as_view(), name='organization-detail'),
     path('organizations/<int:org_id>/invite/', InviteTeamMemberView.as_view(), name='organization-invite'),
+    path('invitations/<str:token>/accept/', AcceptInviteView.as_view(), name='accept-invite'),
     path('organizations/<int:org_id>/members/<int:member_id>/', RemoveTeamMemberView.as_view(),
          name='organization-remove-member'),
     path('organizations/<int:org_id>/members/<int:member_id>/role/', UpdateMemberRoleView.as_view(),

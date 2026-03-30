@@ -17,10 +17,12 @@ from rest_framework.permissions import AllowAny # Ensure this is imported
 
 from rest_framework.decorators import api_view, permission_classes, authentication_classes
 from rest_framework.authentication import SessionAuthentication
+from rest_framework_simplejwt.authentication import JWTAuthentication
 
 # Caching Imports
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.vary import vary_on_headers
 
 # PDF Generation
@@ -170,7 +172,8 @@ class DashboardChartDataView(APIView):
 
     def get(self, request):
         # Calculate start date (30 days ago)
-        thirty_days_ago = timezone.now() - timedelta(days=30)
+        days = int(request.query_params.get("days", 30))
+        thirty_days_ago = timezone.now() - timedelta(days=days)
 
         # Query the DailyAnalyticsSnapshot
         queryset = DailyAnalyticsSnapshot.objects.filter(
@@ -311,8 +314,9 @@ class SocialAccountDisconnectView(generics.DestroyAPIView):
 
 
 # -------------------------------
+@csrf_exempt
 @api_view(['GET', 'POST'])
-@authentication_classes([SessionAuthentication])  # <--- THIS IS THE FIX
+@authentication_classes([SessionAuthentication, JWTAuthentication])  # <--- THIS IS THE FIX
 @permission_classes([permissions.IsAuthenticated]) # Changed from AllowAny to IsAuthenticated
 def exchange_oauth_token(request):
     """
@@ -602,7 +606,7 @@ class PostListCreateView(generics.ListCreateAPIView):
             post.scheduled_time = timezone.now()
             post.status = 'scheduled'
             post.save()
-            post_scheduled_posts.delay()
+            post_scheduled_posts()
 
 
 class PostRetrieveUpdateDeleteView(generics.RetrieveUpdateDestroyAPIView):
@@ -784,6 +788,9 @@ class AdminExportDataView(APIView):
                 y = 800
         p.showPage()
         p.save()
+        buffer.seek(0)
+        response = HttpResponse(buffer, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="report_{pk}.pdf"'
         return response
 
 
@@ -1106,80 +1113,147 @@ class OrganizationDetailView(generics.RetrieveUpdateDestroyAPIView):
 class InviteTeamMemberView(APIView):
     """
     POST /api/organizations/<org_id>/invite/
-    Body: {email, role, permissions}
+    Body: {email, role}
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, org_id):
-        user = request.user
+        import uuid
+        from django.core.mail import send_mail
+        from django.utils import timezone
+        from datetime import timedelta
+        from .models import OrganizationInvitation
 
-        # Check if user has permission to invite
+        user = request.user
+        email = request.data.get('email')
+        role = request.data.get('role', 'viewer')
+
+        if not email:
+            return Response({"error": "Email is required"}, status=400)
+
         try:
             org = Organization.objects.get(id=org_id)
-            member = OrganizationMember.objects.get(user=user, organization=org)
+        except Organization.DoesNotExist:
+            return Response({"error": "Organization not found"}, status=404)
 
-            if not member.can_manage_team and org.owner != user:
-                return Response(
-                    {"error": "You don't have permission to invite members"},
-                    status=status.HTTP_403_FORBIDDEN
-                )
-        except (Organization.DoesNotExist, OrganizationMember.DoesNotExist):
-            return Response(
-                {"error": "Organization not found or you're not a member"},
-                status=status.HTTP_404_NOT_FOUND
+        # Check permission
+        if org.owner != user:
+            try:
+                member = OrganizationMember.objects.get(user=user, organization=org)
+                if not member.can_manage_team:
+                    return Response({"error": "No permission to invite"}, status=403)
+            except OrganizationMember.DoesNotExist:
+                return Response({"error": "Not a member"}, status=403)
+
+        # Check if already a member
+        if User.objects.filter(email=email).exists():
+            invited_user = User.objects.get(email=email)
+            if OrganizationMember.objects.filter(user=invited_user, organization=org).exists():
+                return Response({"error": "User is already a member"}, status=400)
+
+        # Create invitation token
+        token = uuid.uuid4().hex + uuid.uuid4().hex
+        expires_at = timezone.now() + timedelta(days=7)
+
+        # Delete old pending invite for same email
+        OrganizationInvitation.objects.filter(
+            organization=org, email=email, accepted=False
+        ).delete()
+
+        invite = OrganizationInvitation.objects.create(
+            organization=org,
+            invited_by=user,
+            email=email,
+            role=role,
+            token=token,
+            expires_at=expires_at
+        )
+
+        # Send invite email
+        accept_url = f"http://127.0.0.1:8000/accept-invite/{token}/"
+        try:
+            send_mail(
+                subject=f"You're invited to join {org.name} on SocialSync",
+                message=f"""Hello,
+
+{user.username} has invited you to join {org.name} on SocialSync as a {role}.
+
+Click the link below to accept the invitation:
+{accept_url}
+
+This invitation expires in 7 days.
+
+Best regards,
+SocialSync Team""",
+                from_email="ihteshamm480@gmail.com",
+                recipient_list=[email],
+                fail_silently=False,
             )
+            return Response({"message": f"Invitation sent to {email}"}, status=201)
+        except Exception as e:
+            invite.delete()
+            logger.error(f"Email failed: {e}")
+            return Response({"error": f"Failed to send email: {str(e)}"}, status=500)
 
-        serializer = InviteUserSerializer(data=request.data)
-        if not serializer.is_valid():
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    def get(self, request, org_id):
+        from .models import OrganizationInvitation
+        try:
+            org = Organization.objects.get(id=org_id)
+        except Organization.DoesNotExist:
+            return Response({"error": "Not found"}, status=404)
+        invites = OrganizationInvitation.objects.filter(organization=org, accepted=False)
+        data = [{"id": i.id, "email": i.email, "role": i.role, "created_at": str(i.created_at), "expires_at": str(i.expires_at)} for i in invites]
+        return Response(data)
 
-        email = serializer.validated_data['email']
+
+class AcceptInviteView(APIView):
+    """
+    GET /api/invitations/<token>/accept/
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, token):
+        from .models import OrganizationInvitation
+        from django.utils import timezone
+
+        try:
+            invite = OrganizationInvitation.objects.get(token=token, accepted=False)
+        except OrganizationInvitation.DoesNotExist:
+            return Response({"error": "Invalid or expired invitation"}, status=404)
+
+        if invite.is_expired():
+            return Response({"error": "Invitation has expired"}, status=400)
 
         # Check if user exists
         try:
-            invited_user = User.objects.get(email=email)
+            invited_user = User.objects.get(email=invite.email)
         except User.DoesNotExist:
-            return Response(
-                {"error": "User with this email does not exist"},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            # Return info to register first
+            return Response({
+                "message": "Please register first",
+                "email": invite.email,
+                "org": invite.organization.name,
+                "token": token
+            }, status=200)
 
-        # Check if already a member
-        if OrganizationMember.objects.filter(user=invited_user, organization=org).exists():
-            return Response(
-                {"error": "User is already a member"},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        # Create membership
-        member = OrganizationMember.objects.create(
+        # Add to organization
+        member, created = OrganizationMember.objects.get_or_create(
             user=invited_user,
-            organization=org,
-            role=serializer.validated_data['role'],
-            can_create_posts=serializer.validated_data['can_create_posts'],
-            can_delete_posts=serializer.validated_data['can_delete_posts'],
-            can_manage_accounts=serializer.validated_data['can_manage_accounts'],
-            can_view_analytics=serializer.validated_data['can_view_analytics'],
-            can_manage_team=serializer.validated_data['can_manage_team'],
-            invited_by=user
+            organization=invite.organization,
+            defaults={
+                'role': invite.role,
+                'can_create_posts': True,
+                'can_view_analytics': True,
+                'invited_by': invite.invited_by
+            }
         )
 
-        # Create audit log
-        AuditLog.objects.create(
-            user=user,
-            organization=org,
-            action='user_invited',
-            resource_type='OrganizationMember',
-            resource_id=member.id,
-            new_value={'email': email, 'role': member.role}
-        )
+        invite.accepted = True
+        invite.save()
 
-        # TODO: Send invitation email
-
-        return Response(
-            OrganizationMemberSerializer(member).data,
-            status=status.HTTP_201_CREATED
-        )
+        # Redirect to login
+        from django.http import HttpResponseRedirect
+        return HttpResponseRedirect('/login/?invited=1')
 
 
 class RemoveTeamMemberView(APIView):
@@ -1856,15 +1930,16 @@ class AdvancedAnalyticsSummaryView(APIView):
 
     def get(self, request):
         user = request.user
+        platform = request.query_params.get('platform', None)
         days = int(request.query_params.get('days', 30))
 
         start_date = timezone.now() - timedelta(days=days)
 
         # Overview metrics
-        total_analytics = PostAnalytics.objects.filter(
-            user=user,
-            created_at__gte=start_date
-        ).aggregate(
+        base_qs = PostAnalytics.objects.filter(user=user, created_at__gte=start_date)
+        if platform:
+            base_qs = base_qs.filter(platform=platform)
+        total_analytics = base_qs.aggregate(
             total_posts=Count('id'),
             total_likes=Sum('likes'),
             total_comments=Sum('comments'),
@@ -1879,9 +1954,10 @@ class AdvancedAnalyticsSummaryView(APIView):
         )
 
         avg_engagement_rate = 0
-        if total_analytics['total_impressions']:
+        total_posts = total_analytics['total_posts'] or 0
+        if total_posts > 0:
             avg_engagement_rate = round(
-                (total_engagement / total_analytics['total_impressions']) * 100,
+                (total_engagement / total_posts),
                 2
             )
 
@@ -1893,10 +1969,7 @@ class AdvancedAnalyticsSummaryView(APIView):
         }
 
         # Platform breakdown
-        platform_stats = PostAnalytics.objects.filter(
-            user=user,
-            created_at__gte=start_date
-        ).values('platform').annotate(
+        platform_stats = base_qs.values('platform').annotate(
             posts=Count('id'),
             likes=Sum('likes'),
             comments=Sum('comments'),
@@ -1920,10 +1993,7 @@ class AdvancedAnalyticsSummaryView(APIView):
             }
 
         # Engagement trends (daily)
-        daily_trends = PostAnalytics.objects.filter(
-            user=user,
-            created_at__gte=start_date
-        ).annotate(
+        daily_trends = base_qs.annotate(
             date=TruncDate('created_at')
         ).values('date').annotate(
             engagement=Sum(F('likes') + F('comments') + F('shares'))
@@ -2185,3 +2255,51 @@ class AuditLogListView(generics.ListAPIView):
             queryset = queryset.filter(resource_type=resource_type)
 
         return queryset.distinct().order_by('-timestamp')
+
+class PerformanceReportDetailView(generics.RetrieveDestroyAPIView):
+    """
+    GET/DELETE /api/reports/<pk>/
+    """
+    serializer_class = PerformanceReportSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return PerformanceReport.objects.filter(user=self.request.user)
+
+
+class PerformanceReportDownloadView(APIView):
+    """
+    GET /api/reports/<pk>/download/: Download report as PDF
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        from io import BytesIO
+        try:
+            report = PerformanceReport.objects.get(pk=pk, user=request.user)
+        except PerformanceReport.DoesNotExist:
+            return Response({"error": "Report not found"}, status=404)
+
+        buffer = BytesIO()
+        p = canvas.Canvas(buffer, pagesize=letter)
+        p.setFont("Helvetica-Bold", 18)
+        p.drawString(100, 780, "SocialSync - Performance Report")
+        p.setFont("Helvetica", 12)
+        p.drawString(100, 750, f"Type: {report.report_type.title()}")
+        p.drawString(100, 730, f"Period: {report.start_date} to {report.end_date}")
+        p.drawString(100, 700, f"Total Posts: {report.total_posts}")
+        p.drawString(100, 680, f"Total Likes: {report.total_likes}")
+        p.drawString(100, 660, f"Total Comments: {report.total_comments}")
+        p.drawString(100, 640, f"Total Shares: {report.total_shares}")
+        p.drawString(100, 620, f"Total Impressions: {report.total_impressions}")
+        p.drawString(100, 600, f"Avg Engagement Rate: {report.average_engagement_rate}%")
+        p.drawString(100, 580, f"Best Platform: {report.best_performing_platform}")
+        p.drawString(100, 560, f"Best Post Type: {report.best_performing_post_type}")
+        p.drawString(100, 540, f"Recommended Posting Time: {report.recommended_posting_time}")
+        p.drawString(100, 510, f"Generated: {report.generated_at.strftime('%Y-%m-%d %H:%M')}")
+        p.showPage()
+        p.save()
+        buffer.seek(0)
+        response = HttpResponse(buffer, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="report_{pk}.pdf"'
+        return response

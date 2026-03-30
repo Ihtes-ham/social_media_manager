@@ -1,24 +1,38 @@
 import nltk
 import pandas as pd
-import google.generativeai as genai
 from textblob import TextBlob
 from collections import Counter
 from django.conf import settings
+from google import genai
 from .models import PostAnalytics, Post
 
-# --- Configuration ---
-# Configure API Key for Google Gemini
-if hasattr(settings, 'GEMINI_API_KEY') and settings.GEMINI_API_KEY:
-    genai.configure(api_key=settings.GEMINI_API_KEY)
 
-# --- NLTK Data Check ---
-# We verify this at the module level to ensure data exists before functions run.
-try:
-    nltk.data.find('tokenizers/punkt')
-except LookupError:
-    nltk.download('punkt')
-    nltk.download('averaged_perceptron_tagger')
-    nltk.download('punkt_tab')
+# ---------------------------------------------------------
+# Gemini AI Client Initialization
+# ---------------------------------------------------------
+# Initialize the Gemini client once for performance
+GEMINI_CLIENT = None
+
+if hasattr(settings, "GEMINI_API_KEY") and settings.GEMINI_API_KEY:
+    try:
+        GEMINI_CLIENT = genai.Client(api_key=settings.GEMINI_API_KEY)
+    except Exception:
+        GEMINI_CLIENT = None
+
+
+# ---------------------------------------------------------
+# NLTK Data Check
+# ---------------------------------------------------------
+def ensure_nltk_data():
+    """Ensure required NLTK datasets are installed."""
+    try:
+        nltk.data.find("tokenizers/punkt")
+    except LookupError:
+        nltk.download("punkt")
+        nltk.download("averaged_perceptron_tagger")
+
+
+ensure_nltk_data()
 
 
 # ---------------------------------------------------------
@@ -31,6 +45,7 @@ def analyze_sentiment(text):
     < 0: Negative
     = 0: Neutral
     """
+
     if not text:
         return 0, "Neutral"
 
@@ -50,11 +65,12 @@ def analyze_sentiment(text):
 # ---------------------------------------------------------
 def get_best_posting_time(user):
     """
-    Analyzes PostAnalytics to find the hour of the day
-    that yields the highest engagement.
+    Analyzes PostAnalytics to determine the best posting hour
+    based on engagement.
     """
+
     analytics_data = PostAnalytics.objects.filter(user=user).values(
-        'created_at', 'likes', 'comments', 'shares'
+        "created_at", "likes", "comments", "shares"
     )
 
     if not analytics_data:
@@ -62,16 +78,19 @@ def get_best_posting_time(user):
 
     df = pd.DataFrame(list(analytics_data))
 
-    # Ensure created_at is datetime
-    if not pd.api.types.is_datetime64_any_dtype(df['created_at']):
-        df['created_at'] = pd.to_datetime(df['created_at'])
+    if df.empty:
+        return "Not enough data."
 
-    df['hour'] = df['created_at'].dt.hour
+    # Ensure datetime format
+    if not pd.api.types.is_datetime64_any_dtype(df["created_at"]):
+        df["created_at"] = pd.to_datetime(df["created_at"])
+
+    df["hour"] = df["created_at"].dt.hour
 
     # Weighted engagement score
-    df['engagement'] = df['likes'] + (df['comments'] * 2) + (df['shares'] * 3)
+    df["engagement"] = df["likes"] + (df["comments"] * 2) + (df["shares"] * 3)
 
-    hourly_stats = df.groupby('hour')['engagement'].mean()
+    hourly_stats = df.groupby("hour")["engagement"].mean()
 
     if hourly_stats.empty:
         return "12:00 PM"
@@ -93,14 +112,18 @@ def get_best_posting_time(user):
 # ---------------------------------------------------------
 def suggest_hashtags(user):
     """
-    Recommends hashtags based on the user's previous successful posts.
+    Suggest hashtags based on previous successful posts.
     """
-    posts = Post.objects.filter(user=user, status='posted').values_list('content', flat=True)
+
+    posts = Post.objects.filter(user=user, status="posted").values_list(
+        "content", flat=True
+    )
 
     if not posts:
         return ["#tech", "#developer", "#coding", "#growth"]
 
     all_hashtags = []
+
     for content in posts:
         tags = [word for word in content.split() if word.startswith("#")]
         all_hashtags.extend(tags)
@@ -109,43 +132,65 @@ def suggest_hashtags(user):
         return ["#fyp", "#trending", "#viral"]
 
     counts = Counter(all_hashtags)
-    # Return top 5 hashtags
+
     top_tags = [tag for tag, count in counts.most_common(5)]
+
     return top_tags
 
 
 # ---------------------------------------------------------
-# 4. Content Optimization (Rule-Based Instant Check)
+# 4. Content Optimization Suggestions
 # ---------------------------------------------------------
 def generate_content_suggestions(text):
     """
-    Analyzes text and suggests improvements based on fixed rules.
-    Good for instant feedback without calling external APIs.
+    Analyze text and suggest improvements using rule-based checks.
     """
+
     if not text:
         return ["Start writing to get suggestions!"]
 
     blob = TextBlob(text)
+
     suggestions = []
 
-    # Length Analysis
     word_count = len(text.split())
+
+    # Length check
     if word_count < 5:
         suggestions.append("⚠️ Content is too short. Try adding more context.")
     elif word_count > 280:
-        suggestions.append("⚠️ Content is long. Consider shortening it for Twitter.")
+        suggestions.append(
+            "⚠️ Content is long. Consider shortening it for Twitter."
+        )
 
-    # Sentiment Optimization
+    # Sentiment check
     polarity = blob.sentiment.polarity
-    if -0.1 <= polarity <= 0.1:
-        suggestions.append("💡 Your post is neutral. Use emotional words to increase engagement.")
-    elif polarity < -0.5:
-        suggestions.append("⚠️ Your tone is very negative. Ensure this matches your brand voice.")
 
-    # Call to Action (CTA) Check
-    cta_keywords = ['link', 'bio', 'click', 'comment', 'share', 'thoughts', '?', 'check']
+    if -0.1 <= polarity <= 0.1:
+        suggestions.append(
+            "💡 Your post is neutral. Use emotional words to increase engagement."
+        )
+    elif polarity < -0.5:
+        suggestions.append(
+            "⚠️ Your tone is very negative. Ensure this matches your brand voice."
+        )
+
+    # CTA Check
+    cta_keywords = [
+        "link",
+        "bio",
+        "click",
+        "comment",
+        "share",
+        "thoughts",
+        "?",
+        "check",
+    ]
+
     if not any(word in text.lower() for word in cta_keywords):
-        suggestions.append("🚀 Tip: Add a Call-to-Action (e.g., 'Link in bio' or 'What do you think?').")
+        suggestions.append(
+            "🚀 Tip: Add a Call-to-Action (e.g., 'Link in bio' or 'What do you think?')."
+        )
 
     if not suggestions:
         suggestions.append("✅ Great job! This content looks optimized.")
@@ -154,34 +199,52 @@ def generate_content_suggestions(text):
 
 
 # ---------------------------------------------------------
-# 5. Generative AI Captions (Google Gemini)
+# 5. AI Caption Generator (Gemini)
 # ---------------------------------------------------------
 def generate_ai_caption(topic_or_draft):
     """
-    Uses Google Gemini AI to rewrite or create captions.
+    Generate social media captions using Gemini AI.
     """
-    # Check if API Key is configured
-    if not hasattr(settings, 'GEMINI_API_KEY') or not settings.GEMINI_API_KEY:
-        return ["Error: AI API Key not configured in settings."]
+
+    if GEMINI_CLIENT is None:
+        return ["AI Error: Gemini API key not configured properly."]
 
     try:
-        model = genai.GenerativeModel('gemini-pro')
 
-        prompt = (
-            f"You are a social media manager. Write 3 engaging, viral-ready social media captions "
-            f"for the following topic or draft. Include relevant emojis and 3-5 hashtags.\n\n"
-            f"Topic/Draft: {topic_or_draft}"
+        prompt = f"""
+You are a professional social media manager.
+
+Write 3 engaging and viral-ready captions for the following topic or draft.
+
+Rules:
+- Include emojis
+- Include 3–5 relevant hashtags
+- Make the captions engaging and shareable
+
+Topic/Draft:
+{topic_or_draft}
+"""
+
+        response = GEMINI_CLIENT.models.generate_content(
+            model="gemini-2.0-flash",
+            contents=prompt,
         )
 
-        response = model.generate_content(prompt)
+        if not response.text:
+            return ["AI could not generate captions."]
 
-        # Clean up response: Split by newlines and remove empty strings
-        suggestions = [line.strip() for line in response.text.split('\n') if line.strip()]
+        lines = response.text.split("\n")
 
-        # Filter out lines that might be just numbers like "1." or "**Option 1**"
-        clean_suggestions = [s for s in suggestions if len(s) > 10]
+        captions = [
+            line.strip()
+            for line in lines
+            if line.strip() and len(line.strip()) > 10
+        ]
 
-        return clean_suggestions[:3]  # Return top 3 valid suggestions
+        return captions[:3]
 
     except Exception as e:
-        return [f"AI Error: {str(e)}", "Could not generate suggestions. Please try again later."]
+        return [
+            f"AI Error: {str(e)}",
+            "Could not generate captions. Please try again later.",
+        ]
