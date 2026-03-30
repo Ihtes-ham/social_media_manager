@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SocialSync — Team Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #0f0e0d;
+      --ink-2: #353330;
+      --ink-3: #716d68;
+      --ink-4: #a8a49f;
+      --surface: #ffffff;
+      --surface-2: #f8f6f3;
+      --surface-3: #efece8;
+      --border: #e5e1db;
+      --border-2: #d6d1cb;
+      --accent: #c84b2f;        /* editorial red — authority/management */
+      --accent-2: #b03f26;
+      --accent-soft: #fdf3f1;
+      --blue: #2563eb;
+      --blue-soft: #eff4ff;
+      --green: #16a34a;
+      --green-soft: #f0fdf4;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+      --shadow-xs: 0 1px 3px rgba(0,0,0,0.05);
+      --shadow-sm: 0 2px 8px rgba(0,0,0,0.07);
+      --shadow-md: 0 6px 24px rgba(0,0,0,0.09);
+      --shadow-lg: 0 20px 60px rgba(0,0,0,0.13);
+      --r: 12px; --r-sm: 8px; --r-xs: 5px; --r-full: 9999px;
+      --sidebar-w: 240px;
+      --font-d: 'Fraunces', Georgia, serif;
+      --font-b: 'DM Sans', sans-serif;
+    }
+
+    html, body { height: 100%; font-family: var(--font-b); background: var(--surface-2); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+    /* subtle diagonal lines */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 40px,
+        rgba(200,75,47,0.015) 40px,
+        rgba(200,75,47,0.015) 41px
+      );
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ═══ SIDEBAR ═══ */
+    .sidebar { position:fixed; left:0; top:0; bottom:0; width:var(--sidebar-w); background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; z-index:100; }
+    .sidebar-brand { padding:24px 20px 20px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); }
+    .brand-icon { width:32px; height:32px; background:var(--ink); border-radius:9px; display:flex; align-items:center; justify-content:center; }
+    .brand-icon svg { width:17px; height:17px; fill:white; }
+    .brand-name { font-family:var(--font-d); font-size:18px; letter-spacing:-0.3px; color:var(--ink); font-weight:300; }
+    .sidebar-nav { flex:1; padding:12px 10px; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
+    .nav-section-label { font-size:10.5px; font-weight:600; color:var(--ink-4); letter-spacing:0.8px; text-transform:uppercase; padding:12px 10px 6px; }
+    .nav-item { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); font-size:13.5px; font-weight:500; color:var(--ink-3); cursor:pointer; transition:all 0.15s; text-decoration:none; border:none; background:none; font-family:var(--font-b); width:100%; text-align:left; }
+    .nav-item svg { width:16px; height:16px; flex-shrink:0; stroke:currentColor; fill:none; stroke-width:1.7; }
+    .nav-item:hover { background:var(--surface-2); color:var(--ink); }
+    .nav-item.active { background:var(--accent-soft); color:var(--accent); }
+    .nav-item.active svg { stroke:var(--accent); }
+    .sidebar-footer { padding:16px 10px; border-top:1px solid var(--border); }
+    .user-card { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); cursor:pointer; }
+    .user-avatar-sm { width:32px; height:32px; background:linear-gradient(135deg,#667eea,#764ba2); border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:13px; font-weight:600; flex-shrink:0; }
+    .user-name { font-size:13px; font-weight:600; color:var(--ink); }
+    .user-role-sm { font-size:11px; color:var(--ink-4); }
+
+    /* ═══ MAIN ═══ */
+    .main { margin-left:var(--sidebar-w); min-height:100vh; display:flex; flex-direction:column; position:relative; z-index:1; }
+
+    .topbar { background:rgba(255,255,255,0.92); backdrop-filter:blur(16px); border-bottom:1px solid var(--border); padding:16px 32px; display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:50; animation:fadeDown 0.4s ease both; }
+    @keyframes fadeDown { from{transform:translateY(-10px);opacity:0} to{transform:translateY(0);opacity:1} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes scaleIn { from{opacity:0;transform:scale(0.95)} to{opacity:1;transform:scale(1)} }
+    @keyframes spin { to{transform:rotate(360deg)} }
+
+    .topbar-left {}
+    .topbar-kicker { font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--accent); margin-bottom:3px; }
+    .topbar-title { font-family:var(--font-d); font-size:22px; font-weight:600; letter-spacing:-0.5px; color:var(--ink); }
+    .topbar-sub { font-size:12px; color:var(--ink-4); margin-top:2px; }
+    .topbar-right { display:flex; align-items:center; gap:10px; }
+
+    .btn { display:inline-flex; align-items:center; gap:7px; padding:8px 16px; border-radius:var(--r-sm); font-size:13px; font-weight:500; font-family:var(--font-b); cursor:pointer; transition:all 0.15s; border:1.5px solid var(--border); background:var(--surface); color:var(--ink-2); }
+    .btn:hover { border-color:var(--border-2); background:var(--surface-3); }
+    .btn svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.8; }
+    .btn.red { background:var(--accent); color:white; border-color:var(--accent); font-weight:600; }
+    .btn.red:hover { background:var(--accent-2); border-color:var(--accent-2); }
+    .btn.ghost-red { background:none; color:var(--accent); border-color:var(--accent); }
+    .btn.ghost-red:hover { background:var(--accent-soft); }
+    .btn.loading { opacity:0.7; pointer-events:none; }
+    .btn .spin-btn { width:13px; height:13px; border:2px solid rgba(255,255,255,0.3); border-top-color:white; border-radius:50%; animation:spin 0.6s linear infinite; display:none; }
+    .btn.loading .spin-btn { display:block; }
+
+    /* ═══ CONTENT ═══ */
+    .content { padding:28px 32px; flex:1; display:flex; flex-direction:column; gap:24px; }
+
+    /* ── Org header ── */
+    .org-header {
+      background:var(--surface); border:1px solid var(--border); border-radius:var(--r);
+      padding:24px 28px; display:flex; align-items:center; gap:24px;
+      box-shadow:var(--shadow-xs); animation:fadeUp 0.4s ease both;
+      position:relative; overflow:hidden;
+    }
+    .org-header::after { content:''; position:absolute; right:0; top:0; bottom:0; width:200px; background:linear-gradient(90deg,transparent,rgba(200,75,47,0.03)); pointer-events:none; }
+
+    .org-logo { width:56px; height:56px; border-radius:14px; background:var(--ink); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .org-logo svg { width:26px; height:26px; fill:white; }
+    .org-info { flex:1; }
+    .org-name { font-family:var(--font-d); font-size:22px; font-weight:600; letter-spacing:-0.4px; color:var(--ink); }
+    .org-sub { font-size:13px; color:var(--ink-3); margin-top:3px; display:flex; align-items:center; gap:12px; }
+    .org-stat { display:flex; align-items:center; gap:5px; }
+    .org-stat-dot { width:5px; height:5px; border-radius:50%; background:var(--ink-4); }
+    .org-actions { display:flex; gap:8px; }
+
+    /* ── Tab bar ── */
+    .tab-bar { display:flex; gap:0; border-bottom:2px solid var(--border); }
+    .tab { padding:10px 20px; font-size:13.5px; font-weight:500; color:var(--ink-3); cursor:pointer; border:none; background:none; font-family:var(--font-b); transition:all 0.15s; border-bottom:2px solid transparent; margin-bottom:-2px; }
+    .tab:hover { color:var(--ink); }
+    .tab.active { color:var(--accent); border-bottom-color:var(--accent); font-weight:600; }
+    .tab-count { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; background:var(--surface-3); border-radius:var(--r-full); font-size:10px; font-weight:700; color:var(--ink-4); margin-left:6px; }
+    .tab.active .tab-count { background:var(--accent-soft); color:var(--accent); }
+
+    /* ── Tab panels ── */
+    .tab-panel { display:none; }
+    .tab-panel.active { display:block; animation:fadeUp 0.3s ease both; }
+
+    /* ── Members Grid ── */
+    .members-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; gap:12px; flex-wrap:wrap; }
+    .search-box { position:relative; }
+    .search-box svg { position:absolute; left:10px; top:50%; transform:translateY(-50%); width:14px; height:14px; stroke:var(--ink-4); fill:none; stroke-width:1.8; pointer-events:none; }
+    .search-box input { padding:8px 12px 8px 34px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13px; font-family:var(--font-b); color:var(--ink); background:var(--surface); outline:none; transition:border-color 0.2s; width:220px; }
+    .search-box input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(200,75,47,0.08); }
+    .search-box input::placeholder { color:var(--ink-4); }
+
+    .role-filter { display:flex; gap:4px; }
+    .rf-btn { padding:6px 12px; border-radius:var(--r-sm); font-size:12px; font-weight:500; color:var(--ink-3); border:1.5px solid var(--border); background:var(--surface); cursor:pointer; font-family:var(--font-b); transition:all 0.15s; }
+    .rf-btn:hover { background:var(--surface-3); }
+    .rf-btn.active { background:var(--ink); color:white; border-color:var(--ink); }
+
+    .members-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:16px; }
+
+    .member-card {
+      background:var(--surface); border:1px solid var(--border); border-radius:var(--r);
+      padding:20px; box-shadow:var(--shadow-xs);
+      transition:all 0.2s; position:relative; overflow:hidden;
+      animation:fadeUp 0.4s ease both;
+    }
+    .member-card:hover { box-shadow:var(--shadow-md); transform:translateY(-2px); }
+    .member-card.is-you { border-color:var(--accent); }
+    .member-card.is-you::before { content:'YOU'; position:absolute; top:12px; right:12px; font-size:9px; font-weight:800; letter-spacing:1.5px; color:var(--accent); background:var(--accent-soft); border:1px solid var(--accent); padding:2px 7px; border-radius:var(--r-full); }
+
+    .member-top { display:flex; align-items:flex-start; gap:14px; margin-bottom:14px; }
+    .member-avatar { width:48px; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:18px; font-weight:700; color:white; flex-shrink:0; position:relative; }
+    .member-avatar-ring { position:absolute; inset:-2px; border-radius:16px; border:2px solid transparent; }
+    .member-avatar.online::after { content:''; position:absolute; bottom:0; right:0; width:11px; height:11px; background:#22c55e; border:2px solid white; border-radius:50%; }
+    .member-info { flex:1; }
+    .member-name { font-size:15px; font-weight:600; color:var(--ink); line-height:1.2; }
+    .member-email { font-size:12px; color:var(--ink-4); margin-top:2px; }
+    .member-joined { font-size:11px; color:var(--ink-4); margin-top:4px; }
+
+    .member-role-row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .role-badge { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:var(--r-full); font-size:12px; font-weight:600; }
+    .role-owner { background:#fef3f1; color:var(--accent); border:1px solid #fcd5cc; }
+    .role-admin { background:#fdf4ff; color:var(--purple); border:1px solid #e9d5ff; }
+    .role-manager { background:var(--blue-soft); color:var(--blue); border:1px solid #bfdbfe; }
+    .role-viewer { background:var(--surface-3); color:var(--ink-3); border:1px solid var(--border); }
+    .role-editor { background:var(--amber-soft); color:var(--amber); border:1px solid #fde68a; }
+
+    .member-actions { display:flex; gap:6px; }
+    .icon-btn { width:28px; height:28px; border-radius:var(--r-xs); border:1.5px solid var(--border); background:var(--surface); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:all 0.15s; }
+    .icon-btn:hover { background:var(--surface-3); border-color:var(--border-2); }
+    .icon-btn svg { width:13px; height:13px; stroke:var(--ink-3); fill:none; stroke-width:1.8; }
+    .icon-btn.danger:hover { background:var(--accent-soft); border-color:var(--accent); }
+    .icon-btn.danger:hover svg { stroke:var(--accent); }
+
+    .member-divider { height:1px; background:var(--border); margin:14px 0; }
+    .member-stats { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+    .m-stat { text-align:center; }
+    .m-stat-val { font-family:var(--font-d); font-size:16px; font-weight:600; color:var(--ink); }
+    .m-stat-label { font-size:10px; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.4px; margin-top:1px; }
+
+    /* ── Invitations Panel ── */
+    .invite-panel { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:24px; box-shadow:var(--shadow-xs); }
+    .invite-panel-title { font-family:var(--font-d); font-size:17px; font-weight:600; letter-spacing:-0.3px; margin-bottom:4px; }
+    .invite-panel-sub { font-size:13px; color:var(--ink-3); margin-bottom:20px; }
+
+    .invite-form { display:grid; grid-template-columns:1fr auto auto; gap:10px; align-items:end; margin-bottom:24px; }
+    .field { display:flex; flex-direction:column; gap:6px; }
+    .field label { font-size:11px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.5px; }
+    .field input, .field select { padding:9px 13px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13.5px; font-family:var(--font-b); color:var(--ink); background:var(--surface-2); outline:none; transition:border-color 0.2s; }
+    .field input:focus, .field select:focus { border-color:var(--accent); background:var(--surface); box-shadow:0 0 0 3px rgba(200,75,47,0.08); }
+    .field input::placeholder { color:var(--ink-4); }
+
+    .pending-invites { margin-top:8px; }
+    .pending-title { font-size:11px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; }
+    .pending-list { display:flex; flex-direction:column; gap:8px; }
+
+    .pending-item { display:flex; align-items:center; gap:12px; padding:12px 16px; background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r-sm); }
+    .pending-email { flex:1; font-size:13px; color:var(--ink-2); }
+    .pending-role { font-size:12px; font-weight:500; }
+    .pending-time { font-size:11.5px; color:var(--ink-4); }
+    .pending-status { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; padding:2px 8px; border-radius:var(--r-full); }
+    .status-pending { background:var(--amber-soft); color:var(--amber); }
+    .status-accepted { background:var(--green-soft); color:var(--green); }
+
+    /* ── Roles Table ── */
+    .roles-section {}
+    .roles-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px; margin-top:16px; }
+    .role-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:20px; box-shadow:var(--shadow-xs); animation:fadeUp 0.4s ease both; }
+    .role-card-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+    .role-name { font-size:14px; font-weight:700; color:var(--ink); }
+    .role-member-count { font-size:11.5px; color:var(--ink-4); background:var(--surface-3); padding:2px 8px; border-radius:var(--r-full); }
+    .role-desc { font-size:12.5px; color:var(--ink-3); line-height:1.55; margin-bottom:14px; }
+    .permissions-list { display:flex; flex-direction:column; gap:6px; }
+    .perm-item { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--ink-3); }
+    .perm-check { width:15px; height:15px; border-radius:4px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .perm-yes { background:var(--green-soft); }
+    .perm-yes svg { width:9px; height:9px; stroke:var(--green); fill:none; stroke-width:2.5; }
+    .perm-no { background:var(--surface-3); }
+    .perm-no svg { width:9px; height:9px; stroke:var(--ink-4); fill:none; stroke-width:2.5; }
+
+    /* ── Audit Log ── */
+    .audit-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+    .audit-list { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); overflow:hidden; box-shadow:var(--shadow-xs); }
+    .audit-item { display:flex; align-items:flex-start; gap:14px; padding:14px 20px; border-bottom:1px solid var(--border); transition:background 0.15s; }
+    .audit-item:last-child { border-bottom:none; }
+    .audit-item:hover { background:var(--surface-2); }
+    .audit-icon { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:14px; }
+    .audit-body { flex:1; }
+    .audit-action { font-size:13px; font-weight:600; color:var(--ink); }
+    .audit-user { font-size:12px; color:var(--ink-3); margin-top:2px; }
+    .audit-time { font-size:11.5px; color:var(--ink-4); flex-shrink:0; margin-top:2px; }
+    .audit-type-create { background:var(--green-soft); }
+    .audit-type-update { background:var(--blue-soft); }
+    .audit-type-delete { background:var(--accent-soft); }
+    .audit-type-invite { background:var(--purple-soft); }
+    .audit-type-login { background:var(--amber-soft); }
+
+    /* Change Role Modal */
+    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:500; align-items:center; justify-content:center; backdrop-filter:blur(6px); }
+    .modal-overlay.open { display:flex; }
+    .modal { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:28px; width:420px; max-width:90vw; box-shadow:var(--shadow-lg); animation:scaleIn 0.25s ease both; }
+    .modal-title { font-family:var(--font-d); font-size:20px; font-weight:600; color:var(--ink); margin-bottom:6px; }
+    .modal-sub { font-size:13px; color:var(--ink-3); margin-bottom:22px; line-height:1.5; }
+    .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:22px; }
+
+    /* Remove confirm modal */
+    .confirm-modal { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:28px; width:380px; max-width:90vw; box-shadow:var(--shadow-lg); animation:scaleIn 0.25s ease both; }
+    .confirm-title { font-family:var(--font-d); font-size:18px; font-weight:600; color:var(--ink); margin-bottom:8px; }
+    .confirm-text { font-size:13px; color:var(--ink-3); line-height:1.6; margin-bottom:22px; }
+
+    /* Toast */
+    .toast { position:fixed; bottom:24px; right:24px; padding:11px 18px; border-radius:var(--r-sm); font-size:13px; font-weight:500; display:flex; align-items:center; gap:9px; box-shadow:var(--shadow-lg); z-index:1000; transform:translateY(80px); opacity:0; transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+    .toast.show { transform:translateY(0); opacity:1; }
+    .toast.success { background:var(--ink); color:white; }
+    .toast.error { background:var(--accent); color:white; }
+    .toast.info { background:var(--blue); color:white; }
+
+    .spin { width:18px; height:18px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.7s linear infinite; display:inline-block; }
+    .empty-state { text-align:center; padding:48px; color:var(--ink-4); }
+    .empty-icon { font-size:40px; margin-bottom:12px; }
+    .empty-title { font-size:15px; font-weight:600; color:var(--ink-3); margin-bottom:6px; }
+    .empty-text { font-size:13px; }
+
+    ::-webkit-scrollbar { width:5px; } ::-webkit-scrollbar-track { background:transparent; } ::-webkit-scrollbar-thumb { background:var(--border-2); border-radius:4px; }
+    @media (max-width:900px) { .invite-form{grid-template-columns:1fr; .roles-grid{grid-template-columns:1fr;}} }
+    @media (max-width:768px) { :root{--sidebar-w:0px;} .sidebar{display:none;} .main{margin-left:0;} .content{padding:20px 16px;} }
+  </style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div>
+    <span class="brand-name">SocialSync</span>
+  </div>
+  <nav class="sidebar-nav">
+    <span class="nav-section-label">Main</span>
+    <a class="nav-item" href="/dashboard/"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+    <a class="nav-item" href="/create-post/"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>Create Post</a>
+    <a class="nav-item" href="/inbox/"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Inbox</a>
+    <span class="nav-section-label">Insights</span>
+    <a class="nav-item" href="/analytics/"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Analytics</a>
+    <a class="nav-item" href="/growth/"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Growth</a>
+    <a class="nav-item" href="/reports/">Reports</a>
+    <span class="nav-section-label">Manage</span>
+    <a class="nav-item active" href="/team/"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Team</a>
+    <a class="nav-item" href="/competitors/"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>Competitors</a>
+    <a class="nav-item" href="/login/" onclick="localStorage.clear()"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Logout</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar-sm" id="sidebar-avatar">U</div>
+      <div>
+        <div class="user-name" id="sidebar-username">Loading…</div>
+        <div class="user-role-sm">Social Manager</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-kicker">◈ Organization</div>
+      <div class="topbar-title">Team Management</div>
+      <div class="topbar-sub" id="topbar-sub">Manage members, roles & permissions</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn" onclick="loadAll()">
+        <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+      <button class="btn red" onclick="setTab('invites', document.querySelector('.tab[data-tab=invites]'))">
+        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+        Invite Member
+      </button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- Org Header -->
+    <div class="org-header" id="org-header">
+      <div class="org-logo"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div>
+      <div class="org-info">
+        <div class="org-name" id="org-name">Loading organization…</div>
+        <div class="org-sub">
+          <span class="org-stat"><span class="org-stat-dot"></span><span id="org-member-count">— members</span></span>
+          <span class="org-stat"><span class="org-stat-dot"></span><span id="org-plan">Pro Plan</span></span>
+          <span class="org-stat"><span class="org-stat-dot"></span><span id="org-created">—</span></span>
+        </div>
+      </div>
+      <div class="org-actions">
+        <button class="btn" onclick="openEditOrg()">
+          <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          Edit
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tab-bar">
+      <button class="tab active" data-tab="members" onclick="setTab('members',this)">
+        Members <span class="tab-count" id="tab-members-count">0</span>
+      </button>
+      <button class="tab" data-tab="invites" onclick="setTab('invites',this)">
+        Invitations <span class="tab-count" id="tab-invites-count">0</span>
+      </button>
+      <button class="tab" data-tab="roles" onclick="setTab('roles',this)">
+        Roles & Permissions
+      </button>
+      <button class="tab" data-tab="audit" onclick="setTab('audit',this)">
+        Audit Log
+      </button>
+    </div>
+
+    <!-- ── MEMBERS TAB ── -->
+    <div class="tab-panel active" id="panel-members">
+      <div class="members-head">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" placeholder="Search members…" id="member-search" oninput="filterMembers()"/>
+          </div>
+          <div class="role-filter" id="role-filter">
+            <button class="rf-btn active" onclick="setRoleFilter('all',this)">All</button>
+            <button class="rf-btn" onclick="setRoleFilter('owner',this)">Owner</button>
+            <button class="rf-btn" onclick="setRoleFilter('admin',this)">Admin</button>
+            <button class="rf-btn" onclick="setRoleFilter('manager',this)">Manager</button>
+            <button class="rf-btn" onclick="setRoleFilter('viewer',this)">Viewer</button>
+          </div>
+        </div>
+        <span style="font-size:12px;color:var(--ink-4);" id="members-count-label">Loading…</span>
+      </div>
+      <div class="members-grid" id="members-grid">
+        <div style="grid-column:span 3;text-align:center;padding:40px;"><div class="spin" style="margin:auto;"></div></div>
+      </div>
+    </div>
+
+    <!-- ── INVITES TAB ── -->
+    <div class="tab-panel" id="panel-invites">
+      <div class="invite-panel">
+        <div class="invite-panel-title">Send an Invitation</div>
+        <div class="invite-panel-sub">Invite teammates by email. They'll receive a link to join your organization.</div>
+
+        <div class="invite-form">
+          <div class="field">
+            <label>Email Address</label>
+            <input type="email" id="invite-email" placeholder="colleague@company.com"/>
+          </div>
+          <div class="field">
+            <label>Role</label>
+            <select id="invite-role">
+              <option value="admin">Admin</option>
+              <option value="manager">Manager</option>
+              <option value="editor">Editor</option>
+              <option value="viewer">Viewer</option>
+            </select>
+          </div>
+          <div style="padding-bottom:1px;">
+            <button class="btn red" onclick="sendInvite()" id="invite-btn" style="height:42px;">
+              <div class="spin-btn"></div>
+              <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:white;fill:none;stroke-width:1.8;"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              Send Invite
+            </button>
+          </div>
+        </div>
+
+        <div class="pending-invites">
+          <div class="pending-title">Pending Invitations</div>
+          <div class="pending-list" id="pending-list">
+            <div style="text-align:center;padding:20px;"><div class="spin" style="margin:auto;"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ROLES TAB ── -->
+    <div class="tab-panel" id="panel-roles">
+      <div class="roles-section">
+        <div style="margin-bottom:16px;">
+          <p style="font-size:13px;color:var(--ink-3);line-height:1.6;">Each member is assigned a role that determines what they can see and do within the organization.</p>
+        </div>
+        <div class="roles-grid" id="roles-grid"></div>
+      </div>
+    </div>
+
+    <!-- ── AUDIT LOG TAB ── -->
+    <div class="tab-panel" id="panel-audit">
+      <div class="audit-head">
+        <div>
+          <div style="font-family:var(--font-d);font-size:17px;font-weight:600;letter-spacing:-0.3px;">Activity Log</div>
+          <div style="font-size:12px;color:var(--ink-4);margin-top:2px;">All team actions recorded here</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <select id="audit-filter" onchange="loadAuditLog()" style="padding:7px 12px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-size:12.5px;font-family:var(--font-b);color:var(--ink);background:var(--surface);outline:none;">
+            <option value="">All Actions</option>
+            <option value="post_created">Posts Created</option>
+            <option value="member_invited">Invitations</option>
+            <option value="role_changed">Role Changes</option>
+            <option value="login">Logins</option>
+          </select>
+        </div>
+      </div>
+      <div class="audit-list" id="audit-list">
+        <div style="text-align:center;padding:40px;"><div class="spin" style="margin:auto;"></div></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Change Role Modal -->
+<div class="modal-overlay" id="role-modal">
+  <div class="modal">
+    <div class="modal-title">Change Role</div>
+    <div class="modal-sub" id="role-modal-sub">Update this member's role and permissions.</div>
+    <input type="hidden" id="role-modal-member-id"/>
+    <div class="field">
+      <label>New Role</label>
+      <select id="role-modal-select">
+        <option value="admin">Admin — Full access except billing</option>
+        <option value="editor">Editor — Create drafts only</option>
+        <option value="viewer">Viewer — Read only</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeRoleModal()">Cancel</button>
+      <button class="btn red" onclick="saveRole()" id="save-role-btn">
+        <div class="spin-btn"></div>Save Role
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Remove Member Confirm Modal -->
+<div class="modal-overlay" id="remove-modal">
+  <div class="confirm-modal">
+    <div class="confirm-title">Remove Member?</div>
+    <div class="confirm-text" id="remove-modal-text">This will revoke their access to the organization. They can be re-invited later.</div>
+    <input type="hidden" id="remove-modal-member-id"/>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeRemoveModal()">Cancel</button>
+      <button class="btn red" onclick="confirmRemove()" id="confirm-remove-btn">
+        <div class="spin-btn"></div>Remove Member
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><span id="toast-msg">Done</span></div>
+
+<script>
+  const API = 'http://127.0.0.1:8000/api';
+  function getToken() { return localStorage.getItem('access_token'); }
+  function authHeaders() { return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` }; }
+  async function apiFetch(url, opts = {}) {
+    opts.headers = { ...authHeaders(), ...(opts.headers || {}) };
+    const res = await fetch(url, opts);
+    if (res.status === 401) { window.location.href = '/login/'; return null; }
+    return res.ok ? res.json() : res.json().catch(() => null);
+  }
+
+  let allMembers = [];
+  let filteredMembers = [];
+  let roleFilter = 'all';
+  let myUserId = null;
+  let orgId = null;
+
+  const avatarColors = ['#c84b2f','#2563eb','#7c3aed','#16a34a','#d97706','#0a66c2','#e1306c'];
+  const roleBadgeClass = { owner:'role-owner', admin:'role-admin', manager:'role-manager', editor:'role-editor', viewer:'role-viewer' };
+
+  function getAvatarColor(name) {
+    const code = (name || '').charCodeAt(0) || 0;
+    return avatarColors[code % avatarColors.length];
+  }
+
+  function fmtDate(str) {
+    if (!str) return '—';
+    return new Date(str).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+  }
+  function timeAgo(str) {
+    if (!str) return '—';
+    const diff = Math.floor((Date.now() - new Date(str))/1000);
+    if (diff < 60) return 'just now';
+    if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+    return `${Math.floor(diff/86400)}d ago`;
+  }
+
+  // ── Init ──
+  (async () => {
+    if (!getToken()) { window.location.href = '/login/'; return; }
+    const profile = await loadProfile();
+    myUserId = profile?.id;  // matches m.user (integer) in member list
+    await loadAll();
+  })();
+
+  async function loadProfile() {
+    const d = await apiFetch(`${API}/auth/profile/`);
+    if (!d) return null;
+    const n = d.username || 'User';
+    document.getElementById('sidebar-username').textContent = n;
+    document.getElementById('sidebar-avatar').textContent = n.charAt(0).toUpperCase();
+    return d;
+  }
+
+  async function loadAll() {
+    await Promise.all([loadOrg(), loadMembers(), loadInvites(), loadAuditLog()]);
+    renderRolesTab();
+  }
+
+  // ── Organization ──
+  async function loadOrg() {
+    const d = await apiFetch(`${API}/organizations/`);
+    const orgs = d?.results || d || [];
+    if (!orgs.length) {
+      document.getElementById('org-name').textContent = 'My Organization';
+      document.getElementById('org-created').textContent = 'Created recently';
+      return;
+    }
+    const org = orgs[0];
+    orgId = org.id;
+    document.getElementById('org-name').textContent = org.name || 'My Organization';
+    document.getElementById('org-created').textContent = `Since ${fmtDate(org.created_at)}`;
+    document.getElementById('topbar-sub').textContent = `Managing ${org.name}`;
+  }
+
+  // ── Members ──
+  async function loadMembers() {
+    if (!orgId) {
+      // Try to get org first
+      const d = await apiFetch(`${API}/organizations/`);
+      const orgs = d?.results || d || [];
+      if (orgs.length) orgId = orgs[0].id;
+    }
+
+    const d = await apiFetch(`${API}/organizations/${orgId}/`);
+    allMembers = d?.members || [];
+    filteredMembers = allMembers;
+
+    document.getElementById('tab-members-count').textContent = allMembers.length;
+    document.getElementById('org-member-count').textContent = `${allMembers.length} member${allMembers.length !== 1 ? 's' : ''}`;
+
+    filterMembers();
+  }
+
+  function filterMembers() {
+    const search = document.getElementById('member-search').value.toLowerCase();
+    filteredMembers = allMembers.filter(m => {
+      const nameMatch = (m.username || m.email || '').toLowerCase().includes(search);
+      const roleMatch = roleFilter === 'all' || m.role === roleFilter;
+      return nameMatch && roleMatch;
+    });
+    document.getElementById('members-count-label').textContent = `${filteredMembers.length} of ${allMembers.length} members`;
+    renderMembers(filteredMembers);
+  }
+
+  function setRoleFilter(role, btn) {
+    roleFilter = role;
+    document.querySelectorAll('.rf-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filterMembers();
+  }
+
+  function renderMembers(members) {
+    const el = document.getElementById('members-grid');
+
+    if (!members.length) {
+      el.innerHTML = `<div style="grid-column:span 3;" class="empty-state"><div class="empty-icon">👥</div><div class="empty-title">No members found</div><div class="empty-text">Invite teammates to collaborate</div></div>`;
+      return;
+    }
+
+    el.innerHTML = members.map((m, i) => {
+      const name = m.username || m.email?.split('@')[0] || 'Unknown';
+      const email = m.email || '—';
+      const role = m.role || 'viewer';
+      const isYou = m.user === myUserId;
+      const avatarColor = getAvatarColor(name);
+      const roleCls = roleBadgeClass[role] || 'role-viewer';
+      const roleIcon = { owner:'👑', admin:'🔑', manager:'⚡', editor:'✏️', viewer:'👁' }[role] || '●';
+
+      return `
+        <div class="member-card ${isYou ? 'is-you' : ''}" style="animation-delay:${i * 0.04}s;">
+          <div class="member-top">
+            <div class="member-avatar online" style="background:${avatarColor};">${name.charAt(0).toUpperCase()}</div>
+            <div class="member-info">
+              <div class="member-name">${name}</div>
+              <div class="member-email">${email}</div>
+              <div class="member-joined">Joined ${fmtDate(m.joined_at || m.created_at)}</div>
+            </div>
+          </div>
+          <div class="member-role-row">
+            <span class="role-badge ${roleCls}">${roleIcon} ${role.charAt(0).toUpperCase()+role.slice(1)}</span>
+            ${!isYou ? `
+            <div class="member-actions">
+              <div class="icon-btn" onclick="openRoleModal(${m.id},'${name}','${role}')" title="Change role">
+                <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </div>
+              <div class="icon-btn danger" onclick="openRemoveModal(${m.id},'${name}')" title="Remove member">
+                <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+              </div>
+            </div>` : ''}
+          </div>
+          <div class="member-divider"></div>
+          <div class="member-stats">
+            <div class="m-stat">
+              <div class="m-stat-val">${m.posts_count || 0}</div>
+              <div class="m-stat-label">Posts</div>
+            </div>
+            <div class="m-stat">
+              <div class="m-stat-val">${m.comments_count || 0}</div>
+              <div class="m-stat-label">Replies</div>
+            </div>
+            <div class="m-stat">
+              <div class="m-stat-val">${m.last_active ? timeAgo(m.last_active) : '—'}</div>
+              <div class="m-stat-label">Last Active</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ── Invites ──
+  async function loadInvites() {
+    if (!orgId) return;
+    const d = await apiFetch(`${API}/organizations/${orgId}/invitations/`);
+    const invites = d?.results || d || [];
+    document.getElementById('tab-invites-count').textContent = invites.filter(i => i.status === 'pending').length;
+    renderPendingInvites(invites);
+  }
+
+  function renderPendingInvites(invites) {
+    const el = document.getElementById('pending-list');
+    if (!invites.length) {
+      el.innerHTML = `<div style="text-align:center;padding:20px;font-size:13px;color:var(--ink-4);">No pending invitations</div>`;
+      return;
+    }
+    const roleBadge = { admin:'role-admin', manager:'role-manager', editor:'role-editor', viewer:'role-viewer' };
+    el.innerHTML = invites.map(inv => `
+      <div class="pending-item">
+        <div style="font-size:18px;">✉️</div>
+        <div class="pending-email">${inv.email}</div>
+        <span class="role-badge ${roleBadge[inv.role]||'role-viewer'}" style="font-size:11px;">${inv.role}</span>
+        <span class="pending-status ${inv.status==='accepted'?'status-accepted':'status-pending'}">${inv.status==='accepted'?'✓ Accepted':'⏳ Pending'}</span>
+        <span class="pending-time">${timeAgo(inv.created_at)}</span>
+        ${inv.status==='pending'?`<button class="btn" style="font-size:11px;padding:4px 10px;color:var(--accent);border-color:var(--accent);" onclick="revokeInvite(${inv.id})">Revoke</button>`:''}
+      </div>
+    `).join('');
+  }
+
+  async function sendInvite() {
+    const email = document.getElementById('invite-email').value.trim();
+    const role = document.getElementById('invite-role').value;
+    if (!email || !email.includes('@')) { showToast('Enter a valid email', 'error'); return; }
+    if (!orgId) { showToast('No organization found', 'error'); return; }
+
+    const btn = document.getElementById('invite-btn');
+    btn.classList.add('loading');
+
+    const d = await apiFetch(`${API}/organizations/${orgId}/invite/`, {
+      method: 'POST',
+      body: JSON.stringify({ email, role })
+    });
+
+    btn.classList.remove('loading');
+
+    if (d && (d.id || d.email)) {
+      showToast(`Invitation sent to ${email}! ✉️`, 'success');
+      document.getElementById('invite-email').value = '';
+      loadInvites();
+    } else {
+      const msg = d ? (Object.values(d).flat()[0] || 'Failed to send') : 'Failed to send invitation';
+      showToast(msg, 'error');
+    }
+  }
+
+  async function revokeInvite(id) {
+    if (!confirm('Revoke this invitation?')) return;
+    await apiFetch(`${API}/organizations/${orgId}/invitations/${id}/`, { method:'DELETE' });
+    showToast('Invitation revoked', 'info');
+    loadInvites();
+  }
+
+  // ── Roles Tab ──
+  function renderRolesTab() {
+    const el = document.getElementById('roles-grid');
+    const roles = [
+      {
+        name: 'Owner', cls: 'role-owner', count: allMembers.filter(m=>m.role==='owner').length,
+        desc: 'Full control over the organization including billing, settings, and member management.',
+        perms: ['Create & publish posts','Manage team members','Access analytics','Billing & settings','Delete organization']
+      },
+      {
+        name: 'Admin', cls: 'role-admin', count: allMembers.filter(m=>m.role==='admin').length,
+        desc: 'Full access to all features except billing. Can manage members and settings.',
+        perms: ['Create & publish posts','Manage team members','Access analytics','Change org settings','❌ Billing access']
+      },
+      {
+        name: 'Manager', cls: 'role-manager', count: allMembers.filter(m=>m.role==='manager').length,
+        desc: 'Can create, schedule, and publish posts. Can reply to inbox and view analytics.',
+        perms: ['Create & publish posts','Schedule posts','Reply to inbox','View analytics','❌ Manage members']
+      },
+      {
+        name: 'Editor', cls: 'role-editor', count: allMembers.filter(m=>m.role==='editor').length,
+        desc: 'Can create drafts and suggest posts, but cannot publish without approval.',
+        perms: ['Create draft posts','Suggest changes','View analytics','❌ Publish directly','❌ Manage members']
+      },
+      {
+        name: 'Viewer', cls: 'role-viewer', count: allMembers.filter(m=>m.role==='viewer').length,
+        desc: 'Read-only access. Can view posts, analytics, and reports but cannot make changes.',
+        perms: ['View posts & analytics','View reports','View inbox','❌ Create posts','❌ Any write access']
+      },
+    ];
+
+    el.innerHTML = roles.map((r, i) => `
+      <div class="role-card" style="animation-delay:${i*0.05}s;">
+        <div class="role-card-top">
+          <span class="role-badge ${r.cls}">${r.name}</span>
+          <span class="role-member-count">${r.count} member${r.count!==1?'s':''}</span>
+        </div>
+        <div class="role-desc">${r.desc}</div>
+        <div class="permissions-list">
+          ${r.perms.map(p => {
+            const isNo = p.startsWith('❌');
+            const label = isNo ? p.slice(2) : p;
+            return `
+              <div class="perm-item">
+                <div class="perm-check ${isNo?'perm-no':'perm-yes'}">
+                  <svg viewBox="0 0 24 24">${isNo ? '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>' : '<polyline points="20 6 9 17 4 12"/>'}</svg>
+                </div>
+                ${label}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ── Audit Log ──
+  async function loadAuditLog() {
+    const filter = document.getElementById('audit-filter')?.value || '';
+    const url = filter ? `${API}/admin/audit-logs/?action=${filter}` : `${API}/admin/audit-logs/`;
+    const d = await apiFetch(url);
+    const logs = d?.results || d || [];
+    renderAuditLog(logs);
+  }
+
+  function renderAuditLog(logs) {
+    const el = document.getElementById('audit-list');
+    if (!logs.length) {
+      el.innerHTML = `<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">No activity yet</div><div class="empty-text">Actions by team members will appear here</div></div>`;
+      return;
+    }
+
+    const actionMeta = {
+      post_created: { icon:'📝', cls:'audit-type-create', label:'Created a post' },
+      post_updated: { icon:'✏️', cls:'audit-type-update', label:'Updated a post' },
+      post_deleted: { icon:'🗑️', cls:'audit-type-delete', label:'Deleted a post' },
+      member_invited: { icon:'✉️', cls:'audit-type-invite', label:'Invited a member' },
+      user_invited:  { icon:'✉️', cls:'audit-type-invite', label:'Invited a member' },
+      member_removed: { icon:'👋', cls:'audit-type-delete', label:'Removed a member' },
+      user_removed:  { icon:'👋', cls:'audit-type-delete', label:'Removed a member' },
+      role_changed: { icon:'🔑', cls:'audit-type-update', label:'Changed a role' },
+      login: { icon:'🔒', cls:'audit-type-login', label:'Logged in' },
+    };
+
+    el.innerHTML = logs.map(log => {
+      const meta = actionMeta[log.action] || { icon:'📌', cls:'audit-type-update', label: log.action };
+      return `
+        <div class="audit-item">
+          <div class="audit-icon ${meta.cls}">${meta.icon}</div>
+          <div class="audit-body">
+            <div class="audit-action">${meta.label}${log.target ? `: <em style="font-style:italic;color:var(--ink-3)">${log.target}</em>` : ''}</div>
+            <div class="audit-user">by ${log.username || log.user?.username || 'System'} · ${log.ip_address ? `IP: ${log.ip_address}` : ''}</div>
+          </div>
+          <div class="audit-time">${timeAgo(log.timestamp || log.created_at)}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ── Role Modal ──
+  function openRoleModal(memberId, name, currentRole) {
+    document.getElementById('role-modal-member-id').value = memberId;
+    document.getElementById('role-modal-sub').textContent = `Change role for ${name}`;
+    document.getElementById('role-modal-select').value = currentRole;
+    document.getElementById('role-modal').classList.add('open');
+  }
+  function closeRoleModal() { document.getElementById('role-modal').classList.remove('open'); }
+
+  async function saveRole() {
+    const memberId = document.getElementById('role-modal-member-id').value;
+    const role = document.getElementById('role-modal-select').value;
+    const btn = document.getElementById('save-role-btn');
+    btn.classList.add('loading');
+
+    const d = await apiFetch(`${API}/organizations/${orgId}/members/${memberId}/role/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role })
+    });
+
+    btn.classList.remove('loading');
+    closeRoleModal();
+
+    if (d) {
+      showToast('Role updated successfully ✓', 'success');
+      loadMembers();
+    } else {
+      showToast('Failed to update role', 'error');
+    }
+  }
+
+  // ── Remove Modal ──
+  function openRemoveModal(memberId, name) {
+    document.getElementById('remove-modal-member-id').value = memberId;
+    document.getElementById('remove-modal-text').textContent = `Remove ${name} from the organization? This will revoke all their access.`;
+    document.getElementById('remove-modal').classList.add('open');
+  }
+  function closeRemoveModal() { document.getElementById('remove-modal').classList.remove('open'); }
+
+  async function confirmRemove() {
+    const memberId = document.getElementById('remove-modal-member-id').value;
+    const btn = document.getElementById('confirm-remove-btn');
+    btn.classList.add('loading');
+
+    const res = await fetch(`${API}/organizations/${orgId}/members/${memberId}/`, {
+      method: 'DELETE',
+      headers: authHeaders()
+    });
+
+    btn.classList.remove('loading');
+    closeRemoveModal();
+
+    if (res.ok || res.status === 204) {
+      showToast('Member removed', 'info');
+      loadMembers();
+    } else {
+      showToast('Failed to remove member', 'error');
+    }
+  }
+
+  function openEditOrg() { showToast('Organization settings coming soon!', 'info'); }
+
+  // ── Tab ──
+  function setTab(tabId, btn) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn?.classList.add('active');
+    document.getElementById(`panel-${tabId}`)?.classList.add('active');
+    if (tabId === 'audit') loadAuditLog();
+  }
+
+  let toastTimer;
+  function showToast(msg, type='success') {
+    const t = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    t.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>t.classList.remove('show'), 3500);
+  }
+
+  // Close modals on overlay click
+  ['role-modal','remove-modal'].forEach(id => {
+    document.getElementById(id).addEventListener('click', e => {
+      if (e.target.id === id) { closeRoleModal(); closeRemoveModal(); }
+    });
+  });
+</script>
+</body>
+</html>

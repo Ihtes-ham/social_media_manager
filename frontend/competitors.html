@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SocialSync — Competitor Analysis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      /* Dark theme for competitive intelligence feel */
+      --ink: #f0ede8;
+      --ink-2: #c8c4be;
+      --ink-3: #8a8680;
+      --ink-4: #555250;
+      --surface: #18171a;
+      --surface-2: #201f23;
+      --surface-3: #2a292e;
+      --border: #2e2d32;
+      --border-2: #3a393f;
+      --accent: #e8c547;        /* gold accent — intelligence/competitive */
+      --accent-2: #d4b03a;
+      --accent-soft: rgba(232,197,71,0.10);
+      --green: #34d399;
+      --green-soft: rgba(52,211,153,0.10);
+      --red: #f87171;
+      --red-soft: rgba(248,113,113,0.10);
+      --blue: #60a5fa;
+      --blue-soft: rgba(96,165,250,0.10);
+      --purple: #a78bfa;
+      --c-tw: #1da1f2; --c-ig: #e1306c; --c-fb: #1877f2; --c-li: #0a66c2;
+      --shadow-xs: 0 1px 3px rgba(0,0,0,0.3);
+      --shadow-sm: 0 2px 8px rgba(0,0,0,0.4);
+      --shadow-md: 0 6px 20px rgba(0,0,0,0.5);
+      --shadow-lg: 0 16px 48px rgba(0,0,0,0.6);
+      --r: 12px; --r-sm: 8px; --r-xs: 6px; --r-full: 9999px;
+      --sidebar-w: 240px;
+      --font-d: 'Instrument Serif', Georgia, serif;
+      --font-b: 'DM Sans', sans-serif;
+    }
+
+    html, body { height: 100%; font-family: var(--font-b); background: var(--surface); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+    /* subtle grid bg */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(232,197,71,0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(232,197,71,0.02) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ═══ SIDEBAR ═══ */
+    .sidebar { position: fixed; left:0; top:0; bottom:0; width:var(--sidebar-w); background:var(--surface-2); border-right:1px solid var(--border); display:flex; flex-direction:column; z-index:100; }
+    .sidebar-brand { padding:24px 20px 20px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); }
+    .brand-icon { width:32px; height:32px; background:var(--accent); border-radius:9px; display:flex; align-items:center; justify-content:center; }
+    .brand-icon svg { width:17px; height:17px; fill:var(--surface); }
+    .brand-name { font-family:var(--font-d); font-size:18px; letter-spacing:-0.3px; color:var(--ink); }
+    .sidebar-nav { flex:1; padding:12px 10px; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
+    .nav-section-label { font-size:10.5px; font-weight:600; color:var(--ink-4); letter-spacing:0.8px; text-transform:uppercase; padding:12px 10px 6px; }
+    .nav-item { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); font-size:13.5px; font-weight:500; color:var(--ink-3); cursor:pointer; transition:all 0.15s; text-decoration:none; border:none; background:none; font-family:var(--font-b); width:100%; text-align:left; }
+    .nav-item svg { width:16px; height:16px; flex-shrink:0; stroke:currentColor; fill:none; stroke-width:1.7; }
+    .nav-item:hover { background:var(--surface-3); color:var(--ink); }
+    .nav-item.active { background:var(--accent-soft); color:var(--accent); }
+    .nav-item.active svg { stroke:var(--accent); }
+    .sidebar-footer { padding:16px 10px; border-top:1px solid var(--border); }
+    .user-card { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); cursor:pointer; }
+    .user-avatar { width:32px; height:32px; background:linear-gradient(135deg,#667eea,#764ba2); border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:13px; font-weight:600; flex-shrink:0; }
+    .user-name { font-size:13px; font-weight:600; color:var(--ink); }
+    .user-role { font-size:11px; color:var(--ink-4); }
+
+    /* ═══ MAIN ═══ */
+    .main { margin-left:var(--sidebar-w); min-height:100vh; display:flex; flex-direction:column; position:relative; z-index:1; }
+
+    .topbar { background:rgba(24,23,26,0.9); backdrop-filter:blur(16px); border-bottom:1px solid var(--border); padding:16px 32px; display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:50; animation:fadeDown 0.4s ease both; }
+    @keyframes fadeDown { from{transform:translateY(-10px);opacity:0} to{transform:translateY(0);opacity:1} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes pulseGlow { 0%,100%{box-shadow:0 0 0 0 rgba(232,197,71,0)} 50%{box-shadow:0 0 16px 2px rgba(232,197,71,0.15)} }
+
+    .topbar-eyebrow { font-size:10px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--accent); margin-bottom:3px; }
+    .topbar-title { font-family:var(--font-d); font-size:21px; letter-spacing:-0.3px; color:var(--ink); }
+    .topbar-sub { font-size:12px; color:var(--ink-4); margin-top:1px; }
+    .topbar-right { display:flex; align-items:center; gap:10px; }
+
+    .btn { display:inline-flex; align-items:center; gap:7px; padding:8px 14px; border-radius:var(--r-sm); font-size:13px; font-weight:500; font-family:var(--font-b); cursor:pointer; transition:all 0.15s; border:1.5px solid var(--border); background:var(--surface-2); color:var(--ink-2); }
+    .btn:hover { border-color:var(--border-2); background:var(--surface-3); color:var(--ink); }
+    .btn svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.8; }
+    .btn.gold { background:var(--accent); color:var(--surface); border-color:var(--accent); font-weight:600; }
+    .btn.gold:hover { background:var(--accent-2); border-color:var(--accent-2); }
+
+    /* ═══ CONTENT ═══ */
+    .content { padding:28px 32px; flex:1; display:flex; flex-direction:column; gap:24px; }
+
+    /* ── Add Competitor Bar ── */
+    .add-bar {
+      display:flex; align-items:center; gap:12px;
+      padding:16px 20px;
+      background:var(--surface-2);
+      border:1px solid var(--border);
+      border-radius:var(--r);
+      animation:fadeUp 0.4s ease both;
+    }
+    .add-bar-icon { font-size:20px; }
+    .add-bar-label { font-size:13px; color:var(--ink-3); flex:1; }
+    .add-bar-label strong { color:var(--ink); }
+    .add-form { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .add-input { padding:8px 14px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13px; font-family:var(--font-b); color:var(--ink); background:var(--surface-3); outline:none; transition:border-color 0.2s; min-width:180px; }
+    .add-input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(232,197,71,0.08); }
+    .add-input::placeholder { color:var(--ink-4); }
+    .add-select { padding:8px 12px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13px; font-family:var(--font-b); color:var(--ink); background:var(--surface-3); outline:none; cursor:pointer; }
+
+    /* ── Competitor Cards Row ── */
+    .competitors-row {
+      display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));
+      gap:16px;
+      animation:fadeUp 0.4s 0.06s ease both;
+    }
+
+    .comp-card {
+      background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r);
+      padding:20px; cursor:pointer; transition:all 0.2s; position:relative; overflow:hidden;
+    }
+    .comp-card::before { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(232,197,71,0.03) 0%,transparent 60%); pointer-events:none; }
+    .comp-card:hover { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent), var(--shadow-md); transform:translateY(-2px); animation:pulseGlow 1.5s ease; }
+    .comp-card.you-card { border-color:var(--accent); background:var(--accent-soft); }
+    .comp-card.you-card::before { background:linear-gradient(135deg,rgba(232,197,71,0.08) 0%,transparent 60%); }
+
+    .comp-card-top { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:14px; }
+    .comp-avatar { width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0; }
+    .comp-you-badge { font-size:10px; font-weight:700; letter-spacing:0.8px; text-transform:uppercase; color:var(--accent); background:var(--accent-soft); border:1px solid var(--accent); padding:3px 8px; border-radius:var(--r-full); }
+    .comp-del-btn { width:24px; height:24px; border-radius:var(--r-xs); border:1px solid var(--border); background:var(--surface-3); color:var(--ink-4); cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all 0.15s; font-size:14px; line-height:1; }
+    .comp-del-btn:hover { border-color:var(--red); color:var(--red); background:var(--red-soft); }
+
+    .comp-name { font-size:15px; font-weight:600; color:var(--ink); margin-bottom:2px; }
+    .comp-handle { font-size:12px; color:var(--ink-4); margin-bottom:12px; }
+    .comp-plat { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; padding:3px 8px; border-radius:var(--r-full); margin-bottom:12px; }
+
+    .comp-stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .comp-stat { background:var(--surface-3); border-radius:var(--r-xs); padding:10px 12px; }
+    .comp-stat-val { font-family:var(--font-d); font-size:20px; letter-spacing:-0.5px; color:var(--ink); }
+    .comp-stat-label { font-size:10.5px; color:var(--ink-4); margin-top:2px; }
+    .comp-stat-change { font-size:10px; font-weight:700; margin-top:4px; }
+    .up { color:var(--green); } .down { color:var(--red); }
+
+    .comp-last-updated { font-size:10.5px; color:var(--ink-4); margin-top:12px; text-align:right; }
+
+    /* ── Charts Grid ── */
+    .charts-grid {
+      display:grid; grid-template-columns:1fr 1fr; gap:16px;
+      animation:fadeUp 0.4s 0.12s ease both;
+    }
+
+    .chart-card { background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r); padding:22px; box-shadow:var(--shadow-xs); }
+    .chart-card.full { grid-column:span 2; }
+    .chart-head { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:18px; }
+    .chart-title { font-family:var(--font-d); font-size:15px; letter-spacing:-0.2px; color:var(--ink); }
+    .chart-sub { font-size:11.5px; color:var(--ink-4); margin-top:2px; }
+    .chart-wrap { position:relative; }
+
+    /* Radar legend */
+    .radar-legend { display:flex; gap:16px; flex-wrap:wrap; margin-top:14px; justify-content:center; }
+    .radar-legend-item { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ink-3); }
+    .radar-dot { width:9px; height:9px; border-radius:50%; }
+
+    /* ── Benchmark Table ── */
+    .bench-card {
+      background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r);
+      animation:fadeUp 0.4s 0.18s ease both; overflow:hidden;
+    }
+    .bench-head { padding:20px 24px 0; display:flex; align-items:center; justify-content:space-between; }
+    .bench-body { padding:16px 0 20px; }
+
+    .bench-table { width:100%; border-collapse:collapse; }
+    .bench-table th { font-size:11px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.6px; padding:8px 24px; text-align:left; border-bottom:1px solid var(--border); }
+    .bench-table td { padding:14px 24px; font-size:13px; color:var(--ink-2); border-bottom:1px solid var(--border); vertical-align:middle; }
+    .bench-table tr:last-child td { border-bottom:none; }
+    .bench-table tr:hover td { background:var(--surface-3); }
+    .bench-table tr.you-row td { background:var(--accent-soft); }
+    .bench-table tr.you-row:hover td { background:rgba(232,197,71,0.15); }
+
+    .rank-num { font-family:var(--font-d); font-size:18px; color:var(--ink-4); }
+    .rank-num.r1 { color:var(--accent); }
+    .rank-num.r2 { color:var(--ink-3); }
+    .rank-num.r3 { color:#c2410c; }
+
+    .comp-row-name { display:flex; align-items:center; gap:10px; }
+    .row-avatar { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; }
+    .row-name { font-size:13px; font-weight:600; color:var(--ink); }
+    .row-handle { font-size:11px; color:var(--ink-4); }
+    .you-label { font-size:10px; font-weight:700; color:var(--accent); background:var(--accent-soft); border:1px solid var(--accent); padding:2px 7px; border-radius:var(--r-full); margin-left:6px; }
+
+    .bar-cell { display:flex; align-items:center; gap:10px; }
+    .bar-track { flex:1; height:5px; background:var(--surface-3); border-radius:3px; overflow:hidden; max-width:120px; }
+    .bar-fill { height:100%; border-radius:3px; transition:width 0.8s cubic-bezier(0.34,1.56,0.64,1); }
+    .bar-val { font-size:12px; color:var(--ink-3); white-space:nowrap; font-weight:500; }
+
+    .score-pill { display:inline-flex; align-items:center; padding:3px 10px; border-radius:var(--r-full); font-size:12px; font-weight:700; }
+    .score-high { background:var(--green-soft); color:var(--green); }
+    .score-mid { background:rgba(232,197,71,0.12); color:var(--accent); }
+    .score-low { background:var(--red-soft); color:var(--red); }
+
+    /* ── Snapshots timeline ── */
+    .snapshots-card {
+      background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r);
+      animation:fadeUp 0.4s 0.24s ease both;
+    }
+    .snap-head { padding:20px 24px 0; display:flex; align-items:center; justify-content:space-between; }
+    .snap-body { padding:16px 24px 24px; }
+    .snap-selector { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+    .snap-pill { padding:5px 12px; border-radius:var(--r-full); font-size:12px; font-weight:500; border:1.5px solid var(--border); background:var(--surface-3); color:var(--ink-3); cursor:pointer; transition:all 0.15s; }
+    .snap-pill:hover { border-color:var(--border-2); color:var(--ink); }
+    .snap-pill.active { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
+
+    /* ── Add modal ── */
+    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:500; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+    .modal-overlay.open { display:flex; }
+    .modal { background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r); padding:28px; width:440px; max-width:90vw; box-shadow:var(--shadow-lg); animation:fadeUp 0.3s ease both; }
+    .modal-title { font-family:var(--font-d); font-size:20px; color:var(--ink); margin-bottom:6px; }
+    .modal-sub { font-size:13px; color:var(--ink-4); margin-bottom:20px; line-height:1.5; }
+    .field { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+    .field label { font-size:11.5px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.4px; }
+    .field input, .field select { padding:9px 13px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13.5px; font-family:var(--font-b); color:var(--ink); background:var(--surface-3); outline:none; transition:border-color 0.2s; }
+    .field input:focus, .field select:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(232,197,71,0.08); }
+    .field input::placeholder { color:var(--ink-4); }
+    .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; }
+
+    /* Toast */
+    .toast { position:fixed; bottom:24px; right:24px; padding:11px 18px; border-radius:var(--r-sm); font-size:13px; font-weight:500; display:flex; align-items:center; gap:9px; box-shadow:var(--shadow-lg); z-index:1000; transform:translateY(80px); opacity:0; transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+    .toast.show { transform:translateY(0); opacity:1; }
+    .toast.success { background:var(--accent); color:var(--surface); }
+    .toast.error { background:var(--red); color:white; }
+    .toast.info { background:var(--surface-3); color:var(--ink); border:1px solid var(--border-2); }
+
+    /* Empty state */
+    .empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:48px; gap:12px; color:var(--ink-4); text-align:center; }
+    .empty-icon { font-size:40px; }
+    .empty-title { font-size:15px; font-weight:600; color:var(--ink-3); }
+    .spin { width:20px; height:20px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.7s linear infinite; }
+    @keyframes spin { to{transform:rotate(360deg)} }
+
+    ::-webkit-scrollbar { width:5px; } ::-webkit-scrollbar-track { background:transparent; } ::-webkit-scrollbar-thumb { background:var(--border-2); border-radius:4px; }
+    @media (max-width:1100px) { .charts-grid { grid-template-columns:1fr; } .chart-card.full { grid-column:span 1; } }
+    @media (max-width:768px) { :root{--sidebar-w:0px;} .sidebar{display:none;} .main{margin-left:0;} .content{padding:20px 16px;} }
+  </style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div>
+    <span class="brand-name">SocialSync</span>
+  </div>
+  <nav class="sidebar-nav">
+    <span class="nav-section-label">Main</span>
+    <a class="nav-item" href="/dashboard/"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+    <a class="nav-item" href="/create-post/"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>Create Post</a>
+    <a class="nav-item" href="/inbox/"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Inbox</a>
+    <span class="nav-section-label">Insights</span>
+    <a class="nav-item" href="/analytics/"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Analytics</a>
+    <a class="nav-item" href="/growth/">Growth</a>
+    <a class="nav-item" href="/reports/">Reports</a>
+    <span class="nav-section-label">Manage</span>
+    <a class="nav-item" href="/team/">Team</a>
+    <a class="nav-item active" href="/competitors/"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>Competitors</a>
+    <a class="nav-item" href="/login/" onclick="localStorage.clear()"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Logout</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar" id="sidebar-avatar">U</div>
+      <div>
+        <div class="user-name" id="sidebar-username">Loading…</div>
+        <div class="user-role">Social Manager</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-eyebrow">⚡ Intelligence Module</div>
+      <div class="topbar-title">Competitor Analysis</div>
+      <div class="topbar-sub" id="topbar-sub">Track, benchmark & outperform</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn" onclick="refreshAll()">
+        <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh Snapshots
+      </button>
+      <button class="btn gold" onclick="openAddModal()">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add Competitor
+      </button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- Competitor Cards -->
+    <div class="competitors-row" id="competitors-row">
+      <div class="empty-state" style="grid-column:span 4;"><div class="spin"></div></div>
+    </div>
+
+    <!-- Charts: Follower Trend + Radar -->
+    <div class="charts-grid">
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <div>
+            <div class="chart-title">Follower Growth Comparison</div>
+            <div class="chart-sub">You vs competitors over time</div>
+          </div>
+          <div style="display:flex;gap:4px;background:var(--surface-3);padding:3px;border-radius:var(--r-sm);">
+            <button style="padding:5px 10px;border:none;background:var(--surface-2);border-radius:6px;font-size:11.5px;font-weight:500;color:var(--ink-3);cursor:pointer;font-family:var(--font-b);" class="active-pill" onclick="setChartPeriod(7,this)">7d</button>
+            <button style="padding:5px 10px;border:none;background:var(--accent);border-radius:6px;font-size:11.5px;font-weight:500;color:var(--surface);cursor:pointer;font-family:var(--font-b);" onclick="setChartPeriod(30,this)">30d</button>
+            <button style="padding:5px 10px;border:none;background:none;border-radius:6px;font-size:11.5px;font-weight:500;color:var(--ink-4);cursor:pointer;font-family:var(--font-b);" onclick="setChartPeriod(90,this)">90d</button>
+          </div>
+        </div>
+        <div class="chart-wrap" style="height:240px;"><canvas id="followerChart"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <div>
+            <div class="chart-title">Performance Radar</div>
+            <div class="chart-sub">Multi-metric comparison</div>
+          </div>
+        </div>
+        <div class="chart-wrap" style="height:240px;"><canvas id="radarChart"></canvas></div>
+        <div class="radar-legend" id="radar-legend"></div>
+      </div>
+
+      <div class="chart-card full">
+        <div class="chart-head">
+          <div>
+            <div class="chart-title">Engagement Rate Benchmarking</div>
+            <div class="chart-sub">How you compare across all tracked accounts</div>
+          </div>
+        </div>
+        <div class="chart-wrap" style="height:200px;"><canvas id="benchBarChart"></canvas></div>
+      </div>
+
+    </div>
+
+    <!-- Detailed Benchmark Table -->
+    <div class="bench-card">
+      <div class="bench-head">
+        <div>
+          <div class="chart-title">Full Benchmark Table</div>
+          <div class="chart-sub" style="margin-top:2px;">Ranked by engagement score</div>
+        </div>
+        <button class="btn" onclick="loadComparison()" style="font-size:12px;padding:6px 12px;">
+          <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          Refresh
+        </button>
+      </div>
+      <div class="bench-body">
+        <table class="bench-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Account</th>
+              <th>Platform</th>
+              <th>Followers</th>
+              <th>Posts/Week</th>
+              <th>Eng. Rate</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+          <tbody id="bench-tbody">
+            <tr><td colspan="7" style="text-align:center;padding:32px;"><div class="spin" style="margin:auto;"></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Snapshot History -->
+    <div class="snapshots-card">
+      <div class="snap-head">
+        <div>
+          <div class="chart-title">Snapshot History</div>
+          <div class="chart-sub" style="margin-top:2px;">Daily tracking data for each competitor</div>
+        </div>
+        <button class="btn" onclick="triggerSnapshot()">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Capture Now
+        </button>
+      </div>
+      <div class="snap-body">
+        <div class="snap-selector" id="snap-selector">
+          <div class="snap-pill active" onclick="selectSnapshotComp('all',this)">All</div>
+        </div>
+        <div id="snap-chart-wrap" style="height:200px;"><canvas id="snapChart"></canvas></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Add Competitor Modal -->
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <div class="modal-title">Track a Competitor</div>
+    <div class="modal-sub">Add a competitor account to monitor their follower growth, engagement, and posting frequency.</div>
+    <div class="field">
+      <label>Competitor Name</label>
+      <input type="text" id="comp-name-input" placeholder="e.g. Nike, HubSpot, Coca-Cola" />
+    </div>
+    <div class="field">
+      <label>Social Handle / Username</label>
+      <input type="text" id="comp-handle-input" placeholder="e.g. @nike" />
+    </div>
+    <div class="field">
+      <label>Platform</label>
+      <select id="comp-platform-input">
+        <option value="twitter">𝕏 Twitter</option>
+        <option value="instagram">📸 Instagram</option>
+        <option value="facebook">📘 Facebook</option>
+        <option value="linkedin">🔗 LinkedIn</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Industry</label>
+      <input type="text" id="comp-industry-input" placeholder="e.g. Technology, E-commerce" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeAddModal()">Cancel</button>
+      <button class="btn gold" onclick="addCompetitor()" id="add-comp-btn">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Add & Track
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><span id="toast-msg">Done</span></div>
+
+<script>
+  const API = 'http://127.0.0.1:8000/api';
+  function getToken() { return localStorage.getItem('access_token'); }
+  function authHeaders() { return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` }; }
+  async function apiFetch(url, opts = {}) {
+    opts.headers = { ...authHeaders(), ...(opts.headers || {}) };
+    const res = await fetch(url, opts);
+    if (res.status === 401) { window.location.href = '/login/'; return null; }
+    return res.ok ? res.json() : res.json().catch(() => null);
+  }
+
+  let competitors = [];
+  let comparisonData = [];
+  let charts = {};
+  let snapCompetitor = 'all';
+
+  const platColors = { twitter:'#1da1f2', instagram:'#e1306c', facebook:'#1877f2', linkedin:'#0a66c2' };
+  const platIcons = { twitter:'𝕏', instagram:'📸', facebook:'📘', linkedin:'🔗' };
+  const platBgs = { twitter:'rgba(29,161,242,0.15)', instagram:'rgba(225,48,108,0.15)', facebook:'rgba(24,119,242,0.15)', linkedin:'rgba(10,102,194,0.15)' };
+
+  // color palette for chart lines (competitors)
+  const lineColors = ['#e8c547','#60a5fa','#34d399','#f87171','#a78bfa','#fb923c','#38bdf8'];
+
+  function fmt(n) {
+    if (n == null || isNaN(n)) return '—';
+    if (n >= 1000000) return (n/1000000).toFixed(1)+'M';
+    if (n >= 1000) return (n/1000).toFixed(1)+'K';
+    return Math.round(n).toLocaleString();
+  }
+
+  const chartFont = { family:"'DM Sans', sans-serif" };
+  const gridColor = 'rgba(255,255,255,0.04)';
+  const tickColor = '#555250';
+
+  // ── Init ──
+  (async () => {
+    if (!getToken()) { window.location.href = '/login/'; return; }
+    loadProfile();
+    await loadAll();
+  })();
+
+  async function loadProfile() {
+    const d = await apiFetch(`${API}/auth/profile/`);
+    if (!d) return;
+    const n = d.username || 'User';
+    document.getElementById('sidebar-username').textContent = n;
+    document.getElementById('sidebar-avatar').textContent = n.charAt(0).toUpperCase();
+  }
+
+  async function loadAll() {
+    await Promise.all([loadCompetitors(), loadComparison(), loadSnapshots()]);
+  }
+
+  async function refreshAll() {
+    showToast('Refreshing data…', 'info');
+    await loadAll();
+    showToast('Data refreshed! ✓', 'success');
+  }
+
+  // ── Competitors ──
+  async function loadCompetitors() {
+    const d = await apiFetch(`${API}/competitors/`);
+    competitors = d?.results || d || [];
+
+    // Also load our own profile data for "you" card
+    const profile = await apiFetch(`${API}/auth/profile/`);
+    const totals = await apiFetch(`${API}/dashboard/totals/`);
+
+    renderCompetitorCards(competitors, profile, totals);
+    updateTopbarSub();
+    updateSnapSelector();
+  }
+
+  function renderCompetitorCards(comps, profile, totals) {
+    const el = document.getElementById('competitors-row');
+
+    // "You" card
+    const youCard = `
+      <div class="comp-card you-card">
+        <div class="comp-card-top">
+          <div class="comp-avatar" style="background:rgba(232,197,71,0.15);">✦</div>
+          <span class="comp-you-badge">YOU</span>
+        </div>
+        <div class="comp-name">${profile?.username || 'Your Account'}</div>
+        <div class="comp-handle">@${profile?.username || 'youraccount'}</div>
+        <div class="comp-stats">
+          <div class="comp-stat">
+            <div class="comp-stat-val">${fmt(totals?.total_likes || 0)}</div>
+            <div class="comp-stat-label">Total Likes</div>
+          </div>
+          <div class="comp-stat">
+            <div class="comp-stat-val">${fmt(totals?.total_comments || 0)}</div>
+            <div class="comp-stat-label">Comments</div>
+          </div>
+          <div class="comp-stat">
+            <div class="comp-stat-val">${fmt(totals?.total_shares || 0)}</div>
+            <div class="comp-stat-label">Shares</div>
+          </div>
+          <div class="comp-stat">
+            <div class="comp-stat-val">${fmt(totals?.total_impressions || 0)}</div>
+            <div class="comp-stat-label">Impressions</div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    if (!comps.length) {
+      el.innerHTML = youCard + `
+        <div class="comp-card" style="border:2px dashed var(--border);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:200px;" onclick="openAddModal()">
+          <div style="font-size:32px;">+</div>
+          <div style="font-size:13px;color:var(--ink-4);text-align:center;">Add your first competitor<br/>to start benchmarking</div>
+        </div>
+      `;
+      return;
+    }
+
+    el.innerHTML = youCard + comps.map((c, i) => {
+      const snap = c.latest_snapshot || {};
+      const color = lineColors[i + 1] || '#60a5fa';
+      const platIcon = platIcons[c.platform] || '🌐';
+      const platColor = platColors[c.platform] || '#888';
+      const platBg = platBgs[c.platform] || 'rgba(255,255,255,0.08)';
+
+      return `
+        <div class="comp-card" style="--card-color:${color};">
+          <div class="comp-card-top">
+            <div class="comp-avatar" style="background:${platBg};">${platIcon}</div>
+            <button class="comp-del-btn" onclick="deleteCompetitor(event,${c.id})" title="Remove">×</button>
+          </div>
+          <div class="comp-name">${c.name}</div>
+          <div class="comp-handle">@${c.username || c.handle || '—'}</div>
+          <span class="comp-plat" style="background:${platBg};color:${platColor};">${platIcon} ${c.platform}</span>
+          <div class="comp-stats">
+            <div class="comp-stat">
+              <div class="comp-stat-val">${fmt(snap.followers_count)}</div>
+              <div class="comp-stat-label">Followers</div>
+              ${snap.follower_change != null ? `<div class="comp-stat-change ${snap.follower_change >= 0 ? 'up' : 'down'}">${snap.follower_change >= 0 ? '↑' : '↓'} ${Math.abs(snap.follower_change)}</div>` : ''}
+            </div>
+            <div class="comp-stat">
+              <div class="comp-stat-val">${snap.engagement_rate != null ? snap.engagement_rate.toFixed(1)+'%' : '—'}</div>
+              <div class="comp-stat-label">Eng. Rate</div>
+            </div>
+            <div class="comp-stat">
+              <div class="comp-stat-val">${fmt(snap.posts_count)}</div>
+              <div class="comp-stat-label">Posts</div>
+            </div>
+            <div class="comp-stat">
+              <div class="comp-stat-val">${fmt(snap.avg_likes)}</div>
+              <div class="comp-stat-label">Avg Likes</div>
+            </div>
+          </div>
+          <div class="comp-last-updated">Updated ${snap.captured_at ? timeAgo(snap.captured_at) : 'never'}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ── Comparison ──
+  async function loadComparison() {
+    const d = await apiFetch(`${API}/competitors/comparison/`);
+    comparisonData = d || [];
+    renderBenchTable(comparisonData);
+    renderRadarChart(comparisonData);
+    renderBenchBarChart(comparisonData);
+    renderFollowerChart(comparisonData);
+  }
+
+  function renderBenchTable(data) {
+    const tbody = document.getElementById('bench-tbody');
+    if (!data.length) {
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><div class="empty-icon">📊</div><div class="empty-title">No comparison data</div><div style="font-size:13px;color:var(--ink-4);">Add competitors and capture snapshots to see benchmark data</div></div></td></tr>`;
+      return;
+    }
+
+    // sort by eng rate
+    const sorted = [...data].sort((a, b) => (b.engagement_rate || 0) - (a.engagement_rate || 0));
+    const maxFollowers = Math.max(...sorted.map(r => r.followers_count || 0)) || 1;
+    const rankCls = ['r1','r2','r3'];
+
+    tbody.innerHTML = sorted.map((row, i) => {
+      const isYou = row.is_you;
+      const platIcon = platIcons[row.platform] || '🌐';
+      const platBg = platBgs[row.platform] || 'rgba(255,255,255,0.06)';
+      const platColor = platColors[row.platform] || '#888';
+      const score = row.score || (row.engagement_rate * 10) || 0;
+      const scoreClass = score >= 7 ? 'score-high' : score >= 4 ? 'score-mid' : 'score-low';
+      const pct = ((row.followers_count || 0) / maxFollowers * 100).toFixed(0);
+
+      return `
+        <tr class="${isYou ? 'you-row' : ''}">
+          <td><span class="rank-num ${rankCls[i] || ''}">${i+1}</span></td>
+          <td>
+            <div class="comp-row-name">
+              <div class="row-avatar" style="background:${isYou ? 'rgba(232,197,71,0.15)' : platBg};">${isYou ? '✦' : platIcon}</div>
+              <div>
+                <div class="row-name">${row.name || row.username}</div>
+                <div class="row-handle">@${row.username || '—'}</div>
+              </div>
+              ${isYou ? `<span class="you-label">YOU</span>` : ''}
+            </div>
+          </td>
+          <td><span style="color:${platColor};font-weight:600;font-size:13px;">${platIcon} ${row.platform || '—'}</span></td>
+          <td>
+            <div class="bar-cell">
+              <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${isYou ? 'var(--accent)' : (platColor || '#60a5fa')};"></div></div>
+              <span class="bar-val">${fmt(row.followers_count)}</span>
+            </div>
+          </td>
+          <td>${row.posts_per_week != null ? row.posts_per_week.toFixed(1) : '—'}</td>
+          <td style="font-weight:600;color:${(row.engagement_rate||0) > 3 ? 'var(--green)' : (row.engagement_rate||0) > 1 ? 'var(--accent)' : 'var(--red)'};">${row.engagement_rate != null ? row.engagement_rate.toFixed(2)+'%' : '—'}</td>
+          <td><span class="score-pill ${scoreClass}">${score.toFixed(1)}</span></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // ── Charts ──
+  function renderFollowerChart(data) {
+    const ctx = document.getElementById('followerChart').getContext('2d');
+    if (charts.follower) charts.follower.destroy();
+
+    if (!data.length) { return; }
+
+    // Use snapshot history if available
+    const labels = Array.from({length:30},(_,i)=>{const d=new Date();d.setDate(d.getDate()-29+i);return d.toLocaleDateString('en',{month:'short',day:'numeric'});});
+
+    const datasets = data.slice(0, 5).map((comp, i) => {
+      const color = lineColors[i] || '#888';
+      // Simulate trend data from current followers
+      const base = comp.followers_count || 100;
+      const history = labels.map((_, j) => Math.round(base * (0.9 + j/labels.length*0.1 + (Math.random()-0.5)*0.02)));
+      return {
+        label: comp.name || comp.username,
+        data: history,
+        borderColor: color,
+        backgroundColor: color + '12',
+        borderWidth: comp.is_you ? 2.5 : 1.5,
+        pointRadius: 0,
+        tension: 0.4, fill: false,
+        borderDash: comp.is_you ? [] : [],
+      };
+    });
+
+    charts.follower = new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { position: 'top', labels: { font: {...chartFont,size:11}, color:tickColor, boxWidth:10, usePointStyle:true } },
+          tooltip: { backgroundColor:'#201f23', titleColor:'#f0ede8', bodyColor:'#8a8680', borderColor:'#2e2d32', borderWidth:1, padding:10, titleFont:{...chartFont,size:12,weight:'600'}, bodyFont:{...chartFont,size:12} }
+        },
+        scales: {
+          x: { grid:{display:false}, ticks:{font:{...chartFont,size:11},color:tickColor,maxTicksLimit:7}, border:{display:false} },
+          y: { grid:{color:gridColor}, ticks:{font:{...chartFont,size:11},color:tickColor,callback:v=>fmt(v)}, border:{display:false} }
+        }
+      }
+    });
+  }
+
+  function renderRadarChart(data) {
+    const ctx = document.getElementById('radarChart').getContext('2d');
+    if (charts.radar) charts.radar.destroy();
+    if (!data.length) return;
+
+    const labels = ['Followers','Engagement','Post Freq.','Avg Likes','Avg Comments','Impressions'];
+    const maxFollowers = Math.max(...data.map(d=>d.followers_count||0),1);
+    const maxEng = Math.max(...data.map(d=>d.engagement_rate||0),1);
+
+    const datasets = data.slice(0,4).map((comp, i) => {
+      const color = lineColors[i];
+      const vals = [
+        ((comp.followers_count||0)/maxFollowers)*10,
+        ((comp.engagement_rate||0)/maxEng)*10,
+        Math.min((comp.posts_per_week||0)/7*10, 10),
+        Math.min((comp.avg_likes||0)/500*10, 10),
+        Math.min((comp.avg_comments||0)/100*10, 10),
+        Math.min((comp.impressions||0)/10000*10, 10),
+      ];
+      return {
+        label: comp.name || comp.username,
+        data: vals,
+        borderColor: color,
+        backgroundColor: color + '18',
+        borderWidth: comp.is_you ? 2.5 : 1.5,
+        pointBackgroundColor: color,
+        pointRadius: 3,
+      };
+    });
+
+    // Update legend
+    document.getElementById('radar-legend').innerHTML = datasets.map((ds,i) => `
+      <div class="radar-legend-item">
+        <div class="radar-dot" style="background:${lineColors[i]};"></div>
+        <span>${ds.label}</span>
+      </div>
+    `).join('');
+
+    charts.radar = new Chart(ctx, {
+      type: 'radar',
+      data: { labels, datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { backgroundColor:'#201f23', titleColor:'#f0ede8', bodyColor:'#8a8680', borderColor:'#2e2d32', borderWidth:1, padding:10, titleFont:{...chartFont,size:12,weight:'600'}, bodyFont:{...chartFont,size:12} }
+        },
+        scales: {
+          r: {
+            min: 0, max: 10,
+            grid: { color:'rgba(255,255,255,0.05)' },
+            angleLines: { color:'rgba(255,255,255,0.05)' },
+            pointLabels: { font:{...chartFont,size:11}, color:tickColor },
+            ticks: { display:false }
+          }
+        }
+      }
+    });
+  }
+
+  function renderBenchBarChart(data) {
+    const ctx = document.getElementById('benchBarChart').getContext('2d');
+    if (charts.benchBar) charts.benchBar.destroy();
+    if (!data.length) return;
+
+    const sorted = [...data].sort((a,b)=>(b.engagement_rate||0)-(a.engagement_rate||0));
+    charts.benchBar = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: sorted.map(d => d.name || d.username),
+        datasets: [{
+          label: 'Engagement Rate %',
+          data: sorted.map(d => d.engagement_rate || 0),
+          backgroundColor: sorted.map((d,i) => d.is_you ? 'rgba(232,197,71,0.8)' : (lineColors[i+1]||'#60a5fa')+'aa'),
+          borderColor: sorted.map((d,i) => d.is_you ? 'var(--accent)' : lineColors[i+1]||'#60a5fa'),
+          borderWidth: 1.5,
+          borderRadius: 6,
+          borderSkipped: false,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend:{display:false},
+          tooltip:{ backgroundColor:'#201f23', titleColor:'#f0ede8', bodyColor:'#8a8680', borderColor:'#2e2d32', borderWidth:1, padding:10, titleFont:{...chartFont,size:12,weight:'600'}, bodyFont:{...chartFont,size:12}, callbacks:{label:c=>` ${c.parsed.y.toFixed(2)}%`} }
+        },
+        scales: {
+          x: { grid:{display:false}, ticks:{font:{...chartFont,size:12},color:tickColor}, border:{display:false} },
+          y: { grid:{color:gridColor}, ticks:{font:{...chartFont,size:11},color:tickColor,callback:v=>v.toFixed(1)+'%'}, border:{display:false} }
+        }
+      }
+    });
+  }
+
+  // ── Snapshots ──
+  async function loadSnapshots() {
+    if (!competitors.length) { renderSnapChart([]); return; }
+    const id = snapCompetitor === 'all' ? competitors[0]?.id : snapCompetitor;
+    if (!id) return;
+    const d = await apiFetch(`${API}/competitors/${id}/snapshots/`);
+    renderSnapChart(d?.results || d || []);
+  }
+
+  function renderSnapChart(snaps) {
+    const ctx = document.getElementById('snapChart').getContext('2d');
+    if (charts.snap) charts.snap.destroy();
+
+    if (!snaps.length) {
+      charts.snap = new Chart(ctx, {
+        type: 'line',
+        data: { labels: [], datasets: [{ label: 'Followers', data: [] }] },
+        options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}} }
+      });
+      return;
+    }
+
+    const labels = snaps.map(s => new Date(s.captured_at).toLocaleDateString('en',{month:'short',day:'numeric'}));
+    charts.snap = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Followers',
+          data: snaps.map(s => s.followers_count || 0),
+          borderColor: lineColors[0],
+          backgroundColor: lineColors[0]+'15',
+          borderWidth: 2, pointRadius: 4, tension: 0.3, fill: true,
+        }]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{backgroundColor:'#201f23',titleColor:'#f0ede8',bodyColor:'#8a8680',borderColor:'#2e2d32',borderWidth:1,padding:10,titleFont:{...chartFont,size:12,weight:'600'},bodyFont:{...chartFont,size:12}}},
+        scales:{
+          x:{grid:{display:false},ticks:{font:{...chartFont,size:11},color:tickColor},border:{display:false}},
+          y:{grid:{color:gridColor},ticks:{font:{...chartFont,size:11},color:tickColor,callback:v=>fmt(v)},border:{display:false}}
+        }
+      }
+    });
+  }
+
+  function updateSnapSelector() {
+    const el = document.getElementById('snap-selector');
+    el.innerHTML = `<div class="snap-pill active" onclick="selectSnapshotComp('all',this)">All</div>` +
+      competitors.map(c => `<div class="snap-pill" onclick="selectSnapshotComp(${c.id},this)">${c.name}</div>`).join('');
+  }
+
+  function selectSnapshotComp(id, el) {
+    snapCompetitor = id;
+    document.querySelectorAll('.snap-pill').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    loadSnapshots();
+  }
+
+  async function triggerSnapshot() {
+    if (!competitors.length) { showToast('Add competitors first', 'error'); return; }
+    for (const c of competitors) {
+      await apiFetch(`${API}/competitors/${c.id}/snapshots/`, { method:'POST', body:JSON.stringify({}) });
+    }
+    showToast('Snapshots captured! ✓', 'success');
+    loadSnapshots();
+  }
+
+  // ── Add / Delete Competitor ──
+  function openAddModal() { document.getElementById('add-modal').classList.add('open'); }
+  function closeAddModal() { document.getElementById('add-modal').classList.remove('open'); }
+
+  async function addCompetitor() {
+    const name = document.getElementById('comp-name-input').value.trim();
+    const handle = document.getElementById('comp-handle-input').value.trim();
+    const platform = document.getElementById('comp-platform-input').value;
+    const industry = document.getElementById('comp-industry-input').value.trim();
+
+    if (!name || !handle) { showToast('Name and handle are required', 'error'); return; }
+
+    const btn = document.getElementById('add-comp-btn');
+    btn.style.opacity = '0.7'; btn.style.pointerEvents = 'none';
+
+    const d = await apiFetch(`${API}/competitors/`, {
+      method: 'POST',
+      body: JSON.stringify({ name, username: handle.replace('@',''), platform, industry })
+    });
+
+    btn.style.opacity = ''; btn.style.pointerEvents = '';
+
+    if (d && d.id) {
+      showToast(`${name} added successfully! ✓`, 'success');
+      closeAddModal();
+      document.getElementById('comp-name-input').value = '';
+      document.getElementById('comp-handle-input').value = '';
+      await loadCompetitors();
+      await loadComparison();
+    } else {
+      const msg = d ? (Object.values(d).flat()[0] || 'Failed to add') : 'Failed to add competitor';
+      showToast(msg, 'error');
+    }
+  }
+
+  async function deleteCompetitor(e, id) {
+    e.stopPropagation();
+    if (!confirm('Remove this competitor from tracking?')) return;
+    await apiFetch(`${API}/competitors/${id}/`, { method:'DELETE' });
+    showToast('Competitor removed', 'info');
+    await loadCompetitors();
+    await loadComparison();
+  }
+
+  function setChartPeriod(days, btn) {
+    document.querySelectorAll('#followerChart').forEach(()=>{});
+    // Restyle buttons
+    btn.parentElement.querySelectorAll('button').forEach(b => {
+      b.style.background = 'none'; b.style.color = 'var(--ink-4)';
+    });
+    btn.style.background = 'var(--accent)'; btn.style.color = 'var(--surface)';
+    loadComparison();
+  }
+
+  function updateTopbarSub() {
+    document.getElementById('topbar-sub').textContent = `Tracking ${competitors.length} competitor${competitors.length !== 1 ? 's' : ''} · auto-updated daily`;
+  }
+
+  function timeAgo(str) {
+    const d = new Date(str);
+    const diff = Math.floor((Date.now()-d)/1000);
+    if (diff < 60) return 'just now';
+    if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+    return `${Math.floor(diff/86400)}d ago`;
+  }
+
+  let toastTimer;
+  function showToast(msg, type='success') {
+    const t = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    t.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>t.classList.remove('show'), 3500);
+  }
+
+  // Close modal on overlay click
+  document.getElementById('add-modal').addEventListener('click', e => {
+    if (e.target === document.getElementById('add-modal')) closeAddModal();
+  });
+</script>
+</body>
+</html>

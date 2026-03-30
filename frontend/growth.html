@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SocialSync — Growth Tracking</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #1a1917;
+      --ink-2: #3a3835;
+      --ink-3: #7a7671;
+      --ink-4: #b5b1ab;
+      --surface: #fafaf7;
+      --surface-2: #f2f0eb;
+      --surface-3: #e8e4de;
+      --border: #dedad3;
+      --border-2: #ccc8c0;
+      --accent: #1a6b4a;       /* deep forest green — growth */
+      --accent-2: #155c3e;
+      --accent-soft: #edf7f1;
+      --accent-mid: #34a368;
+      --green: #22c55e;
+      --green-soft: #f0fdf4;
+      --red: #ef4444;
+      --red-soft: #fef2f2;
+      --amber: #f59e0b;
+      --amber-soft: #fffbeb;
+      --blue: #3b82f6;
+      --c-tw: #1da1f2; --c-ig: #e1306c; --c-fb: #1877f2; --c-li: #0a66c2;
+      --shadow-xs: 0 1px 3px rgba(0,0,0,0.06);
+      --shadow-sm: 0 2px 8px rgba(0,0,0,0.07);
+      --shadow-md: 0 6px 20px rgba(0,0,0,0.08);
+      --shadow-lg: 0 16px 48px rgba(0,0,0,0.10);
+      --r: 14px; --r-sm: 9px; --r-xs: 6px; --r-full: 9999px;
+      --sidebar-w: 240px;
+      --font-d: 'Lora', Georgia, serif;
+      --font-b: 'DM Sans', sans-serif;
+    }
+
+    html, body { height: 100%; font-family: var(--font-b); background: var(--surface); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+    /* organic dot-grid bg */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: radial-gradient(circle, rgba(26,107,74,0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ═══ SIDEBAR ═══ */
+    .sidebar { position: fixed; left:0; top:0; bottom:0; width:var(--sidebar-w); background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; z-index:100; }
+    .sidebar-brand { padding:24px 20px 20px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); }
+    .brand-icon { width:32px; height:32px; background:var(--accent); border-radius:9px; display:flex; align-items:center; justify-content:center; }
+    .brand-icon svg { width:17px; height:17px; fill:white; }
+    .brand-name { font-family:var(--font-d); font-size:18px; letter-spacing:-0.3px; color:var(--ink); }
+    .sidebar-nav { flex:1; padding:12px 10px; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
+    .nav-section-label { font-size:10.5px; font-weight:600; color:var(--ink-4); letter-spacing:0.8px; text-transform:uppercase; padding:12px 10px 6px; }
+    .nav-item { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); font-size:13.5px; font-weight:500; color:var(--ink-3); cursor:pointer; transition:all 0.15s; text-decoration:none; border:none; background:none; font-family:var(--font-b); width:100%; text-align:left; }
+    .nav-item svg { width:16px; height:16px; flex-shrink:0; stroke:currentColor; fill:none; stroke-width:1.7; }
+    .nav-item:hover { background:var(--surface-2); color:var(--ink); }
+    .nav-item.active { background:var(--accent-soft); color:var(--accent); }
+    .nav-item.active svg { stroke:var(--accent); }
+    .sidebar-footer { padding:16px 10px; border-top:1px solid var(--border); }
+    .user-card { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); cursor:pointer; }
+    .user-avatar { width:32px; height:32px; background:linear-gradient(135deg,#667eea,#764ba2); border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:13px; font-weight:600; flex-shrink:0; }
+    .user-name { font-size:13px; font-weight:600; color:var(--ink); }
+    .user-role { font-size:11px; color:var(--ink-4); }
+
+    /* ═══ MAIN ═══ */
+    .main { margin-left:var(--sidebar-w); min-height:100vh; display:flex; flex-direction:column; position:relative; z-index:1; }
+
+    .topbar { background:rgba(250,250,247,0.9); backdrop-filter:blur(16px); border-bottom:1px solid var(--border); padding:16px 32px; display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:50; animation:fadeDown 0.4s ease both; }
+    @keyframes fadeDown { from{transform:translateY(-10px);opacity:0} to{transform:translateY(0);opacity:1} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes growIn { from{opacity:0;transform:scale(0.92)} to{opacity:1;transform:scale(1)} }
+    @keyframes countUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes spin { to{transform:rotate(360deg)} }
+
+    .topbar-left {}
+    .topbar-eyebrow { font-size:10px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--accent); margin-bottom:3px; }
+    .topbar-title { font-family:var(--font-d); font-size:22px; letter-spacing:-0.4px; color:var(--ink); }
+    .topbar-sub { font-size:12px; color:var(--ink-4); margin-top:2px; }
+    .topbar-right { display:flex; align-items:center; gap:10px; }
+
+    .btn { display:inline-flex; align-items:center; gap:7px; padding:8px 15px; border-radius:var(--r-sm); font-size:13px; font-weight:500; font-family:var(--font-b); cursor:pointer; transition:all 0.15s; border:1.5px solid var(--border); background:var(--surface); color:var(--ink-2); }
+    .btn:hover { border-color:var(--border-2); background:var(--surface-2); }
+    .btn svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.8; }
+    .btn.green { background:var(--accent); color:white; border-color:var(--accent); font-weight:600; }
+    .btn.green:hover { background:var(--accent-2); border-color:var(--accent-2); }
+
+    /* Period tabs */
+    .period-tabs { display:flex; gap:0; background:var(--surface-2); border:1.5px solid var(--border); border-radius:var(--r-sm); overflow:hidden; }
+    .period-tab { padding:7px 14px; font-size:12.5px; font-weight:500; color:var(--ink-3); cursor:pointer; border:none; background:none; font-family:var(--font-b); transition:all 0.15s; border-right:1px solid var(--border); white-space:nowrap; }
+    .period-tab:last-child { border-right:none; }
+    .period-tab:hover { background:var(--surface-3); color:var(--ink); }
+    .period-tab.active { background:var(--accent); color:white; }
+
+    /* ═══ CONTENT ═══ */
+    .content { padding:28px 32px; flex:1; display:flex; flex-direction:column; gap:24px; }
+
+    /* ── Hero Growth Banner ── */
+    .hero-banner {
+      background:linear-gradient(135deg, var(--accent) 0%, var(--accent-mid) 60%, #4ade80 100%);
+      border-radius:var(--r);
+      padding:28px 32px;
+      display:flex; align-items:center; gap:32px;
+      overflow:hidden; position:relative;
+      animation:fadeUp 0.4s ease both;
+      box-shadow:0 8px 32px rgba(26,107,74,0.25);
+    }
+    .hero-banner::before {
+      content:''; position:absolute; right:-40px; top:-40px;
+      width:240px; height:240px;
+      border:40px solid rgba(255,255,255,0.07);
+      border-radius:50%; pointer-events:none;
+    }
+    .hero-banner::after {
+      content:''; position:absolute; right:60px; bottom:-60px;
+      width:160px; height:160px;
+      border:30px solid rgba(255,255,255,0.05);
+      border-radius:50%; pointer-events:none;
+    }
+    .hero-main { flex:1; }
+    .hero-eyebrow { font-size:11px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:rgba(255,255,255,0.65); margin-bottom:8px; }
+    .hero-val { font-family:var(--font-d); font-size:52px; font-weight:600; color:white; line-height:1; letter-spacing:-2px; animation:countUp 0.6s 0.1s ease both; }
+    .hero-label { font-size:14px; color:rgba(255,255,255,0.75); margin-top:6px; }
+    .hero-change { display:inline-flex; align-items:center; gap:5px; margin-top:12px; background:rgba(255,255,255,0.15); padding:5px 12px; border-radius:var(--r-full); font-size:12.5px; font-weight:600; color:white; backdrop-filter:blur(8px); }
+
+    .hero-stats { display:flex; gap:20px; position:relative; z-index:1; }
+    .hero-stat { text-align:center; }
+    .hero-stat-val { font-family:var(--font-d); font-size:22px; color:white; letter-spacing:-0.5px; }
+    .hero-stat-label { font-size:11px; color:rgba(255,255,255,0.6); margin-top:2px; }
+    .hero-divider { width:1px; background:rgba(255,255,255,0.2); align-self:stretch; }
+
+    /* ── Platform Cards ── */
+    .platform-grid {
+      display:grid; grid-template-columns:repeat(4,1fr); gap:16px;
+      animation:fadeUp 0.4s 0.06s ease both;
+    }
+
+    .plat-card {
+      background:var(--surface); border:1px solid var(--border); border-radius:var(--r);
+      padding:20px; box-shadow:var(--shadow-xs);
+      transition:all 0.2s; cursor:default; position:relative; overflow:hidden;
+    }
+    .plat-card:hover { box-shadow:var(--shadow-md); transform:translateY(-2px); }
+    .plat-card::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; }
+    .plat-card.tw::after { background:var(--c-tw); }
+    .plat-card.ig::after { background:linear-gradient(90deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888); }
+    .plat-card.fb::after { background:var(--c-fb); }
+    .plat-card.li::after { background:var(--c-li); }
+
+    .plat-card-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+    .plat-icon-wrap { width:40px; height:40px; border-radius:11px; display:flex; align-items:center; justify-content:center; font-size:20px; }
+    .plat-connected { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; padding:3px 8px; border-radius:var(--r-full); }
+    .connected-yes { background:var(--accent-soft); color:var(--accent); }
+    .connected-no { background:var(--surface-3); color:var(--ink-3); }
+
+    .plat-followers { font-family:var(--font-d); font-size:30px; letter-spacing:-0.8px; color:var(--ink); line-height:1; }
+    .plat-followers-label { font-size:12px; color:var(--ink-4); margin-top:3px; }
+    .plat-change { display:flex; align-items:center; gap:5px; margin-top:10px; }
+    .change-badge { display:inline-flex; align-items:center; gap:3px; font-size:12px; font-weight:700; padding:3px 8px; border-radius:var(--r-full); }
+    .change-up { background:var(--accent-soft); color:var(--accent); }
+    .change-dn { background:var(--red-soft); color:var(--red); }
+    .change-flat { background:var(--surface-3); color:var(--ink-3); }
+    .change-label { font-size:11.5px; color:var(--ink-4); }
+
+    .mini-sparkline { margin-top:12px; height:32px; }
+
+    /* ── Main Charts Row ── */
+    .charts-row { display:grid; grid-template-columns:2fr 1fr; gap:16px; animation:fadeUp 0.4s 0.12s ease both; }
+
+    .chart-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:22px; box-shadow:var(--shadow-xs); }
+    .chart-head { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:18px; gap:12px; }
+    .chart-title { font-family:var(--font-d); font-size:16px; letter-spacing:-0.2px; color:var(--ink); }
+    .chart-sub { font-size:12px; color:var(--ink-4); margin-top:2px; }
+    .chart-wrap { position:relative; }
+
+    /* Legend */
+    .legend { display:flex; gap:14px; flex-wrap:wrap; }
+    .legend-item { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ink-3); cursor:pointer; }
+    .legend-line { width:16px; height:2px; border-radius:1px; }
+
+    /* ── Rate of Growth Card ── */
+    .rog-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:22px; box-shadow:var(--shadow-xs); display:flex; flex-direction:column; }
+    .rog-stats { display:flex; flex-direction:column; gap:12px; margin-top:16px; flex:1; }
+    .rog-item { display:flex; align-items:center; gap:12px; padding:12px 14px; background:var(--surface-2); border-radius:var(--r-sm); border:1px solid var(--border); }
+    .rog-plat-icon { font-size:18px; flex-shrink:0; }
+    .rog-info { flex:1; }
+    .rog-plat-name { font-size:13px; font-weight:600; color:var(--ink); }
+    .rog-rate { font-size:11.5px; color:var(--ink-3); margin-top:1px; }
+    .rog-val { font-family:var(--font-d); font-size:18px; color:var(--ink); font-weight:400; }
+    .rog-change { font-size:11px; font-weight:700; }
+
+    /* ── Goals Section ── */
+    .goals-section { animation:fadeUp 0.4s 0.18s ease both; }
+    .section-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+    .section-title { font-family:var(--font-d); font-size:18px; letter-spacing:-0.3px; color:var(--ink); }
+    .section-sub { font-size:12px; color:var(--ink-4); margin-top:2px; }
+
+    .goals-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+
+    .goal-card {
+      background:var(--surface); border:1px solid var(--border); border-radius:var(--r);
+      padding:20px; box-shadow:var(--shadow-xs); transition:all 0.2s;
+      position:relative; overflow:hidden;
+    }
+    .goal-card:hover { box-shadow:var(--shadow-md); }
+    .goal-card.completed { border-color:var(--accent); }
+    .goal-card.completed::before { content:''; position:absolute; inset:0; background:linear-gradient(135deg,var(--accent-soft) 0%,transparent 60%); pointer-events:none; }
+
+    .goal-platform { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; padding:3px 9px; border-radius:var(--r-full); margin-bottom:10px; }
+    .goal-label { font-size:13px; font-weight:600; color:var(--ink); margin-bottom:4px; }
+    .goal-desc { font-size:12px; color:var(--ink-3); margin-bottom:14px; line-height:1.5; }
+
+    .goal-progress-wrap { margin-bottom:10px; }
+    .goal-progress-bar { height:8px; background:var(--surface-3); border-radius:4px; overflow:hidden; }
+    .goal-progress-fill { height:100%; border-radius:4px; transition:width 1s cubic-bezier(0.34,1.56,0.64,1); position:relative; }
+    .goal-progress-fill::after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent,rgba(255,255,255,0.3),transparent); animation:shimmer 2s infinite; }
+    @keyframes shimmer { from{transform:translateX(-100%)} to{transform:translateX(100%)} }
+    .goal-progress-meta { display:flex; justify-content:space-between; margin-top:6px; font-size:11.5px; color:var(--ink-4); }
+    .goal-progress-pct { font-weight:700; color:var(--accent); }
+    .goal-completion { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; }
+    .goal-done { color:var(--accent); }
+    .goal-pending { color:var(--ink-4); }
+
+    .add-goal-card {
+      background:var(--surface-2); border:2px dashed var(--border); border-radius:var(--r);
+      padding:20px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+      cursor:pointer; transition:all 0.2s; min-height:160px;
+    }
+    .add-goal-card:hover { border-color:var(--accent); background:var(--accent-soft); }
+    .add-goal-icon { font-size:28px; }
+    .add-goal-label { font-size:13px; color:var(--ink-4); font-weight:500; }
+
+    /* ── Daily Snapshots / Growth Log ── */
+    .log-section { animation:fadeUp 0.4s 0.24s ease both; }
+    .log-table-wrap { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); overflow:hidden; box-shadow:var(--shadow-xs); }
+    .log-table { width:100%; border-collapse:collapse; }
+    .log-table th { font-size:11px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.5px; padding:12px 20px; text-align:left; border-bottom:1px solid var(--border); background:var(--surface-2); }
+    .log-table td { padding:13px 20px; font-size:13px; color:var(--ink-2); border-bottom:1px solid var(--border); }
+    .log-table tr:last-child td { border-bottom:none; }
+    .log-table tr:hover td { background:var(--surface-2); }
+    .log-plat { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:600; }
+    .log-change-pos { color:var(--accent); font-weight:700; }
+    .log-change-neg { color:var(--red); font-weight:700; }
+    .log-change-flat { color:var(--ink-4); }
+
+    /* Add Goal Modal */
+    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:500; align-items:center; justify-content:center; backdrop-filter:blur(6px); }
+    .modal-overlay.open { display:flex; }
+    .modal { background:var(--surface); border:1px solid var(--border); border-radius:var(--r); padding:28px; width:440px; max-width:90vw; box-shadow:var(--shadow-lg); animation:growIn 0.3s ease both; }
+    .modal-title { font-family:var(--font-d); font-size:20px; color:var(--ink); margin-bottom:6px; }
+    .modal-sub { font-size:13px; color:var(--ink-3); margin-bottom:22px; line-height:1.5; }
+    .field { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+    .field label { font-size:11.5px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.4px; }
+    .field input, .field select { padding:9px 13px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13.5px; font-family:var(--font-b); color:var(--ink); background:var(--surface-2); outline:none; transition:border-color 0.2s; }
+    .field input:focus, .field select:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(26,107,74,0.09); }
+    .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; }
+
+    /* Toast */
+    .toast { position:fixed; bottom:24px; right:24px; padding:11px 18px; border-radius:var(--r-sm); font-size:13px; font-weight:500; display:flex; align-items:center; gap:9px; box-shadow:var(--shadow-lg); z-index:1000; transform:translateY(80px); opacity:0; transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+    .toast.show { transform:translateY(0); opacity:1; }
+    .toast.success { background:var(--accent); color:white; }
+    .toast.error { background:var(--red); color:white; }
+    .toast.info { background:var(--ink); color:white; }
+
+    .spin { width:18px; height:18px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.7s linear infinite; }
+    .empty-msg { font-size:13px; color:var(--ink-4); text-align:center; padding:32px; }
+    ::-webkit-scrollbar { width:5px; } ::-webkit-scrollbar-track { background:transparent; } ::-webkit-scrollbar-thumb { background:var(--border-2); border-radius:4px; }
+
+    @media (max-width:1200px) { .platform-grid{grid-template-columns:repeat(2,1fr);} .charts-row{grid-template-columns:1fr;} }
+    @media (max-width:900px) { .goals-grid{grid-template-columns:repeat(2,1fr);} }
+    @media (max-width:768px) { :root{--sidebar-w:0px;} .sidebar{display:none;} .main{margin-left:0;} .content{padding:20px 16px;} .platform-grid{grid-template-columns:1fr 1fr;} .goals-grid{grid-template-columns:1fr;} .hero-stats{display:none;} }
+  </style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div>
+    <span class="brand-name">SocialSync</span>
+  </div>
+  <nav class="sidebar-nav">
+    <span class="nav-section-label">Main</span>
+    <a class="nav-item" href="/dashboard/"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+    <a class="nav-item" href="/create-post/"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>Create Post</a>
+    <a class="nav-item" href="/inbox/"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Inbox</a>
+    <span class="nav-section-label">Insights</span>
+    <a class="nav-item" href="/analytics/"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Analytics</a>
+    <a class="nav-item active" href="/growth/"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Growth</a>
+    <a class="nav-item" href="/reports/">Reports</a>
+    <span class="nav-section-label">Manage</span>
+    <a class="nav-item" href="/team/">Team</a>
+    <a class="nav-item" href="/competitors/"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>Competitors</a>
+    <a class="nav-item" href="/login/" onclick="localStorage.clear()"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Logout</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar" id="sidebar-avatar">U</div>
+      <div>
+        <div class="user-name" id="sidebar-username">Loading…</div>
+        <div class="user-role">Social Manager</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-eyebrow">🌱 Audience Growth</div>
+      <div class="topbar-title">Growth Tracking</div>
+      <div class="topbar-sub" id="topbar-sub">Follower trends across all platforms</div>
+    </div>
+    <div class="topbar-right">
+      <div class="period-tabs">
+        <button class="period-tab" onclick="setPeriod(7,this)">7d</button>
+        <button class="period-tab active" onclick="setPeriod(30,this)">30d</button>
+        <button class="period-tab" onclick="setPeriod(90,this)">90d</button>
+        <button class="period-tab" onclick="setPeriod(365,this)">1yr</button>
+      </div>
+      <button class="btn green" onclick="openGoalModal()">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Set Goal
+      </button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- Hero Banner -->
+    <div class="hero-banner" id="hero-banner">
+      <div class="hero-main">
+        <div class="hero-eyebrow">Total Followers Across All Platforms</div>
+        <div class="hero-val" id="hero-total">—</div>
+        <div class="hero-label">combined audience</div>
+        <div class="hero-change" id="hero-change">Loading…</div>
+      </div>
+      <div class="hero-stats" id="hero-stats">
+        <div class="hero-stat">
+          <div class="hero-stat-val" id="hs-new">—</div>
+          <div class="hero-stat-label">New followers</div>
+        </div>
+        <div class="hero-divider"></div>
+        <div class="hero-stat">
+          <div class="hero-stat-val" id="hs-rate">—</div>
+          <div class="hero-stat-label">Growth rate</div>
+        </div>
+        <div class="hero-divider"></div>
+        <div class="hero-stat">
+          <div class="hero-stat-val" id="hs-best">—</div>
+          <div class="hero-stat-label">Best platform</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Platform Cards -->
+    <div class="platform-grid" id="platform-grid">
+      <div style="grid-column:span 4;text-align:center;padding:32px;"><div class="spin" style="margin:auto;"></div></div>
+    </div>
+
+    <!-- Main Charts -->
+    <div class="charts-row">
+
+      <!-- Follower Growth Line Chart -->
+      <div class="chart-card">
+        <div class="chart-head">
+          <div>
+            <div class="chart-title">Follower Growth Over Time</div>
+            <div class="chart-sub">Cumulative followers per platform</div>
+          </div>
+          <div class="legend" id="growth-legend"></div>
+        </div>
+        <div class="chart-wrap" style="height:260px;"><canvas id="growthChart"></canvas></div>
+      </div>
+
+      <!-- Growth Rate Card -->
+      <div class="rog-card">
+        <div class="chart-title">Daily Growth Rate</div>
+        <div class="chart-sub" style="margin-top:2px;">New followers per day, per platform</div>
+        <div class="rog-stats" id="rog-stats">
+          <div class="empty-msg"><div class="spin" style="margin:auto;"></div></div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Net Gain Chart -->
+    <div class="chart-card" style="animation:fadeUp 0.4s 0.18s ease both;">
+      <div class="chart-head">
+        <div>
+          <div class="chart-title">Net Follower Gain / Loss</div>
+          <div class="chart-sub">Daily change across all platforms</div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="height:180px;"><canvas id="netGainChart"></canvas></div>
+    </div>
+
+    <!-- Goals -->
+    <div class="goals-section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Growth Goals</div>
+          <div class="section-sub">Track your follower milestones</div>
+        </div>
+        <button class="btn" onclick="loadGoals()" style="font-size:12px;padding:6px 12px;">
+          <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          Refresh
+        </button>
+      </div>
+      <div class="goals-grid" id="goals-grid">
+        <div style="grid-column:span 3;text-align:center;padding:24px;"><div class="spin" style="margin:auto;"></div></div>
+      </div>
+    </div>
+
+    <!-- Growth Log -->
+    <div class="log-section">
+      <div class="section-header">
+        <div>
+          <div class="section-title">Daily Snapshots</div>
+          <div class="section-sub">Historical follower data points</div>
+        </div>
+      </div>
+      <div class="log-table-wrap">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Platform</th>
+              <th>Followers</th>
+              <th>Change</th>
+              <th>Change %</th>
+            </tr>
+          </thead>
+          <tbody id="log-tbody">
+            <tr><td colspan="5" class="empty-msg"><div class="spin" style="margin:auto;display:block;width:18px;height:18px;"></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Goal Modal -->
+<div class="modal-overlay" id="goal-modal">
+  <div class="modal">
+    <div class="modal-title">Set a Growth Goal</div>
+    <div class="modal-sub">Define a follower milestone you want to reach on a specific platform.</div>
+    <div class="field">
+      <label>Platform</label>
+      <select id="goal-platform">
+        <option value="twitter">𝕏 Twitter</option>
+        <option value="instagram">📸 Instagram</option>
+        <option value="facebook">📘 Facebook</option>
+        <option value="linkedin">🔗 LinkedIn</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Goal Type</label>
+      <select id="goal-type">
+        <option value="followers">Follower Count</option>
+        <option value="engagement">Engagement Rate</option>
+        <option value="posts">Posts Published</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Target Value</label>
+      <input type="number" id="goal-target" placeholder="e.g. 10000" min="1" />
+    </div>
+    <div class="field">
+      <label>Target Date</label>
+      <input type="date" id="goal-date" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeGoalModal()">Cancel</button>
+      <button class="btn green" onclick="saveGoal()">Save Goal</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><span id="toast-msg">Done</span></div>
+
+<script>
+  const API = 'http://127.0.0.1:8000/api';
+  function getToken() { return localStorage.getItem('access_token'); }
+  function authHeaders() { return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` }; }
+  async function apiFetch(url, opts = {}) {
+    opts.headers = { ...authHeaders(), ...(opts.headers || {}) };
+    const res = await fetch(url, opts);
+    if (res.status === 401) { window.location.href = '/login/'; return null; }
+    return res.ok ? res.json() : res.json().catch(() => null);
+  }
+
+  let activeDays = 30;
+  let charts = {};
+  let growthData = null;
+
+  const platMeta = {
+    twitter:   { icon:'𝕏',   color:'#1da1f2', bg:'rgba(29,161,242,0.10)', cls:'tw' },
+    instagram: { icon:'📸',  color:'#e1306c', bg:'rgba(225,48,108,0.10)', cls:'ig' },
+    facebook:  { icon:'📘',  color:'#1877f2', bg:'rgba(24,119,242,0.10)', cls:'fb' },
+    linkedin:  { icon:'🔗',  color:'#0a66c2', bg:'rgba(10,102,194,0.10)', cls:'li' },
+  };
+
+  const chartFont = { family:"'DM Sans', sans-serif" };
+  const gridColor = 'rgba(0,0,0,0.04)';
+  const tickColor = '#b5b1ab';
+
+  function fmt(n) { if (n==null||isNaN(n)) return '—'; if (n>=1000000) return (n/1000000).toFixed(1)+'M'; if (n>=1000) return (n/1000).toFixed(1)+'K'; return Math.round(n).toLocaleString(); }
+  function fmtChange(n) { if (!n) return '±0'; return (n>0?'+':'')+fmt(n); }
+  function timeAgo(s) { if (!s) return '—'; const d=new Date(s); const diff=Math.floor((Date.now()-d)/1000); if(diff<86400) return d.toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'}); return d.toLocaleDateString('en',{month:'short',day:'numeric'}); }
+
+  // ── Init ──
+  (async () => {
+    if (!getToken()) { window.location.href = '/login/'; return; }
+    loadProfile();
+    setDefaultGoalDate();
+    await loadAll();
+  })();
+
+  async function loadProfile() {
+    const d = await apiFetch(`${API}/auth/profile/`);
+    if (!d) return;
+    const n = d.username || 'User';
+    document.getElementById('sidebar-username').textContent = n;
+    document.getElementById('sidebar-avatar').textContent = n.charAt(0).toUpperCase();
+  }
+
+  function setDefaultGoalDate() {
+    const d = new Date(); d.setMonth(d.getMonth()+3);
+    document.getElementById('goal-date').value = d.toISOString().split('T')[0];
+  }
+
+  async function loadAll() {
+    await Promise.all([loadGrowthData(), loadGoals()]);
+  }
+
+  // ── Growth Data ──
+  async function loadGrowthData() {
+    const [chartData, growthRaw, accounts] = await Promise.all([
+      apiFetch(`${API}/growth/chart/?days=${activeDays}`),
+      apiFetch(`${API}/growth/?days=${activeDays}`),
+      apiFetch(`${API}/social-accounts/`),
+    ]);
+    const snapshots = growthRaw?.results || growthRaw || [];
+    const by_platform = {};
+    const platform_history = {};
+    let total_followers = 0;
+    // Sort snapshots by date
+    const sortedSnaps = [...snapshots].sort((a,b) => new Date(a.snapshot_date) - new Date(b.snapshot_date));
+    sortedSnaps.forEach(s => {
+      if (!platform_history[s.platform]) platform_history[s.platform] = [];
+      platform_history[s.platform].push(s.followers_count || 0);
+      by_platform[s.platform] = { 
+        followers: s.followers_count || 0, 
+        change: s.net_growth || 0, 
+        date: s.snapshot_date,
+        history: platform_history[s.platform]
+      };
+    });
+    Object.values(by_platform).forEach(p => total_followers += p.followers);
+    const growthSummary = { by_platform, total_followers, snapshots, growth_rate: 0, new_followers: 0 };
+    growthData = { chartData, growthSummary, accounts: accounts?.results || (Array.isArray(accounts) ? accounts : []) };
+    renderHero(growthSummary, growthData.accounts);
+    renderPlatformCards(growthSummary, growthData.accounts);
+    renderGrowthChart(chartData);
+    renderNetGainChart(chartData);
+    renderROGStats(growthSummary);
+    renderGrowthLog(snapshots);
+  }
+
+  function renderHero(data, accounts) {
+    if (!data) return;
+
+    const total = data.total_followers || 0;
+    const prevTotal = data.prev_total_followers || 0;
+    const change = total - prevTotal;
+    const changePct = prevTotal ? ((change/prevTotal)*100).toFixed(1) : 0;
+    const newFollowers = data.new_followers || change;
+    const growthRate = data.growth_rate || changePct;
+
+    document.getElementById('hero-total').textContent = fmt(total);
+    document.getElementById('hero-change').innerHTML = `${change >= 0 ? '↑' : '↓'} ${fmt(Math.abs(change))} (${Math.abs(growthRate)}%) in last ${activeDays} days`;
+    document.getElementById('hs-new').textContent = fmtChange(newFollowers);
+    document.getElementById('hs-rate').textContent = `${changePct}%`;
+
+    // Best platform
+    const byPlat = data.by_platform || {};
+    let bestPlat = '—', bestGain = -Infinity;
+    Object.entries(byPlat).forEach(([p, d]) => { if ((d.change||0) > bestGain) { bestGain = d.change||0; bestPlat = p; } });
+    document.getElementById('hs-best').textContent = platMeta[bestPlat]?.icon || bestPlat;
+
+    document.getElementById('topbar-sub').textContent = `${fmt(total)} total followers · ${changePct > 0 ? '↑' : '↓'} ${Math.abs(changePct)}% in ${activeDays}d`;
+  }
+
+  function renderPlatformCards(data, accounts) {
+    const el = document.getElementById('platform-grid');
+    const platforms = ['twitter','instagram','facebook','linkedin'];
+    const byPlat = data?.by_platform || {};
+
+    el.innerHTML = platforms.map(plat => {
+      const m = platMeta[plat];
+      const connectedAcc = accounts.find(a => a.platform === plat);
+      const pd = byPlat[plat] || {};
+      const followers = pd.followers || 0;
+      const change = pd.change || 0;
+      const changePct = followers > 0 ? ((change/Math.max(followers-change,1))*100).toFixed(1) : '0';
+      const isConnected = !!connectedAcc;
+      const changeClass = change > 0 ? 'change-up' : change < 0 ? 'change-dn' : 'change-flat';
+      const changeArrow = change > 0 ? '↑' : change < 0 ? '↓' : '→';
+
+      return `
+        <div class="plat-card ${m.cls}">
+          <div class="plat-card-top">
+            <div class="plat-icon-wrap" style="background:${m.bg};">${m.icon}</div>
+            <span class="plat-connected ${isConnected ? 'connected-yes' : 'connected-no'}">${isConnected ? '● Connected' : '○ Not Connected'}</span>
+          </div>
+          <div class="plat-followers">${isConnected ? fmt(followers) : '—'}</div>
+          <div class="plat-followers-label">followers on ${plat}</div>
+          <div class="plat-change">
+            <span class="change-badge ${changeClass}">${changeArrow} ${fmt(Math.abs(change))}</span>
+            <span class="change-label">${Math.abs(changePct)}% this period</span>
+          </div>
+          <div class="mini-sparkline">
+            <canvas id="spark-${plat}" height="32"></canvas>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Draw sparklines
+    platforms.forEach(plat => {
+      const m = platMeta[plat];
+      const ctx = document.getElementById(`spark-${plat}`)?.getContext('2d');
+      if (!ctx) return;
+      const pd = byPlat[plat] || {};
+      const history = pd.history || Array.from({length:7},()=>0);
+      new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: history.map((_,i)=>`d${i}`),
+          datasets:[{ data:history, borderColor:m.color, backgroundColor:m.color+'18', borderWidth:1.5, pointRadius:0, tension:0.4, fill:true }]
+        },
+        options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:{enabled:false}}, scales:{x:{display:false},y:{display:false}} }
+      });
+    });
+  }
+
+  function renderGrowthChart(data) {
+    const ctx = document.getElementById('growthChart').getContext('2d');
+    if (charts.growth) charts.growth.destroy();
+
+    if (!data || !data.labels) {
+      // Fallback empty
+      charts.growth = new Chart(ctx, {
+        type:'line',
+        data:{ labels:[], datasets:[] },
+        options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}}
+      });
+      return;
+    }
+
+    // Handle both array and object formats
+    const rawDatasets = Array.isArray(data.datasets) ? data.datasets : Object.entries(data.datasets||{}).map(([k,v])=>({label:k,data:v,borderColor:'#3b82f6'}));
+    const datasets = rawDatasets.map(ds => {
+      return {
+        label: ds.label,
+        data: ds.data,
+        borderColor: ds.borderColor || '#3b82f6',
+        backgroundColor: (ds.borderColor || '#3b82f6') + '12',
+        borderWidth: 2,
+        pointRadius: 3,
+        tension: 0.4,
+        fill: false,
+        yAxisID: ds.yAxisID || 'y',
+      };
+    });
+
+    // Legend
+    const legendEl = document.getElementById('growth-legend');
+    if (legendEl) {
+      legendEl.innerHTML = datasets.map(ds => {
+        return `<div class="legend-item"><div class="legend-line" style="background:${ds.borderColor};"></div>${ds.label}</div>`;
+      }).join('');
+    }
+
+    charts.growth = new Chart(ctx, {
+      type: 'line',
+      data: { labels: data.labels, datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        interaction: { mode:'index', intersect:false },
+        plugins: {
+          legend:{display:false},
+          tooltip:{ backgroundColor:'#fff', titleColor:'#1a1917', bodyColor:'#7a7671', borderColor:'#dedad3', borderWidth:1, padding:10, titleFont:{...chartFont,size:12,weight:'600'}, bodyFont:{...chartFont,size:12} }
+        },
+        scales: {
+          x:{ grid:{display:false}, ticks:{font:{...chartFont,size:11},color:tickColor,maxTicksLimit:8}, border:{display:false} },
+          y:{ grid:{color:gridColor}, ticks:{font:{...chartFont,size:11},color:tickColor,callback:v=>fmt(v)}, border:{display:false} }
+        }
+      }
+    });
+  }
+
+  function renderNetGainChart(data) {
+    const ctx = document.getElementById('netGainChart').getContext('2d');
+    if (charts.net) charts.net.destroy();
+
+    if (!data?.labels) { return; }
+
+    // Sum all platform gains per day
+    const platforms = Object.keys(data.datasets || {});
+    const netData = data.labels.map((_, i) => {
+      return platforms.reduce((sum, p) => {
+        const arr = data.datasets[p] || [];
+        if (i === 0) return sum;
+        return sum + ((arr[i] || 0) - (arr[i-1] || 0));
+      }, 0);
+    });
+
+    charts.net = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: data.labels,
+        datasets: [{
+          label: 'Net Gain',
+          data: netData,
+          backgroundColor: netData.map(v => v >= 0 ? 'rgba(26,107,74,0.7)' : 'rgba(239,68,68,0.7)'),
+          borderColor: netData.map(v => v >= 0 ? '#1a6b4a' : '#ef4444'),
+          borderWidth: 1,
+          borderRadius: 3,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend:{display:false},
+          tooltip:{ backgroundColor:'#fff', titleColor:'#1a1917', bodyColor:'#7a7671', borderColor:'#dedad3', borderWidth:1, padding:10, titleFont:{...chartFont,size:12,weight:'600'}, bodyFont:{...chartFont,size:12} }
+        },
+        scales: {
+          x:{ grid:{display:false}, ticks:{font:{...chartFont,size:11},color:tickColor,maxTicksLimit:8}, border:{display:false} },
+          y:{ grid:{color:gridColor}, ticks:{font:{...chartFont,size:11},color:tickColor}, border:{display:false} }
+        }
+      }
+    });
+  }
+
+  function renderROGStats(data) {
+    const el = document.getElementById('rog-stats');
+    if (!data?.by_platform) {
+      el.innerHTML = `<div class="empty-msg">Connect social accounts to see growth rates</div>`;
+      return;
+    }
+
+    const platforms = ['twitter','instagram','facebook','linkedin'];
+    el.innerHTML = platforms.map(plat => {
+      const m = platMeta[plat];
+      const pd = data.by_platform[plat] || {};
+      const dailyGain = pd.change ? (pd.change / activeDays).toFixed(1) : '0';
+      const changeClass = (pd.change||0) > 0 ? 'up' : (pd.change||0) < 0 ? 'down' : '';
+      return `
+        <div class="rog-item">
+          <div class="rog-plat-icon">${m.icon}</div>
+          <div class="rog-info">
+            <div class="rog-plat-name">${plat}</div>
+            <div class="rog-rate">+${dailyGain} / day avg</div>
+          </div>
+          <div style="text-align:right;">
+            <div class="rog-val">${fmt(pd.followers)}</div>
+            <div class="rog-change ${changeClass}" style="font-size:11px;font-weight:700;">${fmtChange(pd.change||0)}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderGrowthLog(snapshots) {
+    const tbody = document.getElementById('log-tbody');
+    if (!snapshots.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-msg">No snapshot data yet. Growth snapshots are captured daily automatically.</td></tr>`;
+      return;
+    }
+
+    const sorted = [...snapshots].sort((a,b)=>new Date(b.snapshot_date)-new Date(a.snapshot_date));
+    tbody.innerHTML = sorted.slice(0,20).map(s => {
+      const m = platMeta[s.platform] || { icon:'🌐', color:'#888' };
+      const changeClass = (s.change||0) > 0 ? 'log-change-pos' : (s.change||0) < 0 ? 'log-change-neg' : 'log-change-flat';
+      const changePct = s.prev_followers ? (((s.change||0)/s.prev_followers)*100).toFixed(2) : '0.00';
+      return `
+        <tr>
+          <td>${new Date(s.snapshot_date).toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</td>
+          <td><div class="log-plat"><span>${m.icon}</span>${s.platform}</div></td>
+          <td style="font-weight:600;">${fmt(s.followers_count)}</td>
+          <td><span class="${changeClass}">${fmtChange(s.change||0)}</span></td>
+          <td><span class="${changeClass}">${(s.change||0) >= 0 ? '+' : ''}${changePct}%</span></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // ── Goals ──
+  async function loadGoals() {
+    const d = await apiFetch(`${API}/goals/`);
+    const goals = d?.results || d || [];
+    renderGoals(goals);
+  }
+
+  function renderGoals(goals) {
+    const el = document.getElementById('goals-grid');
+    const cards = goals.map(g => {
+      const m = platMeta[g.platform] || { icon:'🌐', color:'#888', bg:'rgba(128,128,128,0.1)' };
+      const pct = Math.min(((g.current_value||0)/Math.max(g.target_value,1))*100, 100);
+      const done = pct >= 100;
+      const deadline = g.target_date ? new Date(g.target_date).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '—';
+
+      return `
+        <div class="goal-card ${done ? 'completed' : ''}">
+          <span class="goal-platform" style="background:${m.bg};color:${m.color};">${m.icon} ${g.platform}</span>
+          <div class="goal-label">${g.goal_type === 'followers' ? '👥 Follower Goal' : g.goal_type === 'engagement' ? '💬 Engagement Goal' : '📝 Posts Goal'}</div>
+          <div class="goal-desc">${fmt(g.current_value||0)} / ${fmt(g.target_value)} ${g.goal_type}</div>
+          <div class="goal-progress-wrap">
+            <div class="goal-progress-bar">
+              <div class="goal-progress-fill" style="width:${pct}%;background:${done ? '#22c55e' : m.color};"></div>
+            </div>
+            <div class="goal-progress-meta">
+              <span>Due ${deadline}</span>
+              <span class="goal-progress-pct">${pct.toFixed(0)}%</span>
+            </div>
+          </div>
+          <span class="goal-completion ${done ? 'goal-done' : 'goal-pending'}">${done ? '✅ Achieved!' : `⏳ ${fmt(Math.max((g.target_value||0)-(g.current_value||0),0))} to go`}</span>
+        </div>
+      `;
+    }).join('');
+
+    el.innerHTML = cards + `
+      <div class="add-goal-card" onclick="openGoalModal()">
+        <div class="add-goal-icon">🎯</div>
+        <div class="add-goal-label">Set a new goal</div>
+      </div>
+    `;
+  }
+
+  // ── Save Goal ──
+  function openGoalModal() { document.getElementById('goal-modal').classList.add('open'); }
+  function closeGoalModal() { document.getElementById('goal-modal').classList.remove('open'); }
+
+  async function saveGoal() {
+    const platform = document.getElementById('goal-platform').value;
+    const goal_type = document.getElementById('goal-type').value;
+    const target_value = parseInt(document.getElementById('goal-target').value);
+    const target_date = document.getElementById('goal-date').value;
+
+    if (!target_value || target_value < 1) { showToast('Enter a valid target value', 'error'); return; }
+
+    const d = await apiFetch(`${API}/goals/`, {
+      method:'POST',
+      body: JSON.stringify({ platform, goal_type, target_value, target_date })
+    });
+
+    if (d && d.id) {
+      showToast('Goal saved! 🎯', 'success');
+      closeGoalModal();
+      document.getElementById('goal-target').value = '';
+      loadGoals();
+    } else {
+      const msg = d ? (Object.values(d).flat()[0] || 'Failed to save') : 'Failed to save goal';
+      showToast(msg, 'error');
+    }
+  }
+
+  // ── Period ──
+  function setPeriod(days, btn) {
+    activeDays = days;
+    document.querySelectorAll('.period-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    loadGrowthData();
+  }
+
+  let toastTimer;
+  function showToast(msg, type='success') {
+    const t = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    t.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>t.classList.remove('show'),3500);
+  }
+
+  document.getElementById('goal-modal').addEventListener('click', e => {
+    if (e.target === document.getElementById('goal-modal')) closeGoalModal();
+  });
+</script>
+</body>
+</html>

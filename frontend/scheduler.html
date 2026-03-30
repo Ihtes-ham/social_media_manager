@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SocialSync — Content Scheduler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cabinet+Grotesk:wght@400;500;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #141218;
+      --ink-2: #2d2933;
+      --ink-3: #7a7485;
+      --ink-4: #b3aec0;
+      --surface: #f9f8fc;
+      --surface-2: #f1eff8;
+      --surface-3: #e8e5f3;
+      --border: #ddd9ee;
+      --border-2: #ccc7e3;
+      --accent: #6941c6;
+      --accent-2: #53359b;
+      --accent-soft: #f4f0ff;
+      --accent-mid: #7f56d9;
+      --c-tw: #1da1f2; --c-tw-soft: #e8f5fe;
+      --c-ig: #e1306c; --c-ig-soft: #fce8ef;
+      --c-fb: #1877f2; --c-fb-soft: #e8f0fe;
+      --c-li: #0a66c2; --c-li-soft: #e6f0fa;
+      --green: #039855; --green-soft: #ecfdf3;
+      --amber: #b54708; --amber-soft: #fffaeb;
+      --red: #b42318; --red-soft: #fef3f2;
+      --shadow-xs: 0 1px 3px rgba(105,65,198,0.07);
+      --shadow-sm: 0 2px 8px rgba(105,65,198,0.10);
+      --shadow-md: 0 8px 28px rgba(105,65,198,0.13);
+      --shadow-lg: 0 20px 60px rgba(105,65,198,0.18);
+      --r: 12px; --r-sm: 8px; --r-xs: 5px; --r-full: 9999px;
+      --sidebar-w: 240px;
+      --font-d: 'Cabinet Grotesk', system-ui, sans-serif;
+      --font-b: 'DM Sans', sans-serif;
+    }
+
+    html, body { height: 100%; font-family: var(--font-b); background: var(--surface); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 80% 10%, rgba(105,65,198,0.05) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 60% at 10% 90%, rgba(29,161,242,0.04) 0%, transparent 60%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ═══ SIDEBAR ═══ */
+    .sidebar { position:fixed; left:0; top:0; bottom:0; width:var(--sidebar-w); background:white; border-right:1px solid var(--border); display:flex; flex-direction:column; z-index:100; }
+    .sidebar-brand { padding:22px 18px 18px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); }
+    .brand-icon { width:32px; height:32px; background:var(--accent); border-radius:9px; display:flex; align-items:center; justify-content:center; }
+    .brand-icon svg { width:17px; height:17px; fill:white; }
+    .brand-name { font-family:var(--font-d); font-size:18px; font-weight:800; color:var(--ink); }
+    .sidebar-nav { flex:1; padding:12px 10px; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
+    .nav-label { font-size:10.5px; font-weight:600; color:var(--ink-4); letter-spacing:0.7px; text-transform:uppercase; padding:12px 10px 6px; }
+    .nav-item { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); font-size:13.5px; font-weight:500; color:var(--ink-3); cursor:pointer; transition:all 0.15s; text-decoration:none; border:none; background:none; font-family:var(--font-b); width:100%; text-align:left; }
+    .nav-item svg { width:16px; height:16px; flex-shrink:0; stroke:currentColor; fill:none; stroke-width:1.7; }
+    .nav-item:hover { background:var(--surface-2); color:var(--ink); }
+    .nav-item.active { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+    .nav-item.active svg { stroke:var(--accent); }
+    .sidebar-footer { padding:14px 10px; border-top:1px solid var(--border); }
+    .user-card { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); cursor:pointer; }
+    .user-avatar { width:32px; height:32px; background:linear-gradient(135deg,var(--accent),#a855f7); border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:13px; font-weight:700; flex-shrink:0; }
+    .user-name { font-size:13px; font-weight:600; color:var(--ink); }
+    .user-role-lbl { font-size:11px; color:var(--ink-4); }
+
+    /* ═══ MAIN ═══ */
+    .main { margin-left:var(--sidebar-w); min-height:100vh; display:flex; flex-direction:column; position:relative; z-index:1; }
+
+    .topbar { background:rgba(249,248,252,0.92); backdrop-filter:blur(16px); border-bottom:1px solid var(--border); padding:14px 28px; display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:50; animation:fadeDown 0.4s ease both; }
+    @keyframes fadeDown { from{transform:translateY(-10px);opacity:0}to{transform:translateY(0);opacity:1} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)} }
+    @keyframes scaleIn { from{opacity:0;transform:scale(0.97)}to{opacity:1;transform:scale(1)} }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    @keyframes shimmer { from{transform:translateX(-100%)}to{transform:translateX(100%)} }
+
+    .topbar-left { display:flex; align-items:center; gap:16px; }
+    .topbar-month { font-family:var(--font-d); font-size:20px; font-weight:800; color:var(--ink); letter-spacing:-0.5px; min-width:180px; }
+    .nav-arrows { display:flex; gap:4px; }
+    .arrow-btn { width:30px; height:30px; border-radius:var(--r-sm); border:1.5px solid var(--border); background:white; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:all 0.15s; }
+    .arrow-btn:hover { background:var(--surface-2); border-color:var(--border-2); }
+    .arrow-btn svg { width:14px; height:14px; stroke:var(--ink-3); fill:none; stroke-width:2; }
+    .today-btn { padding:6px 12px; border-radius:var(--r-sm); border:1.5px solid var(--border); background:white; font-size:12.5px; font-weight:600; color:var(--ink-3); cursor:pointer; font-family:var(--font-b); transition:all 0.15s; }
+    .today-btn:hover { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+
+    .topbar-right { display:flex; align-items:center; gap:10px; }
+    .view-toggle { display:flex; gap:0; background:var(--surface-2); border:1.5px solid var(--border); border-radius:var(--r-sm); overflow:hidden; }
+    .view-btn { padding:6px 13px; font-size:12.5px; font-weight:500; color:var(--ink-3); cursor:pointer; border:none; background:none; font-family:var(--font-b); transition:all 0.15s; border-right:1px solid var(--border); white-space:nowrap; }
+    .view-btn:last-child { border-right:none; }
+    .view-btn.active { background:var(--accent); color:white; font-weight:600; }
+    .view-btn:hover:not(.active) { background:var(--surface-3); }
+
+    .btn { display:inline-flex; align-items:center; gap:7px; padding:8px 16px; border-radius:var(--r-sm); font-size:13px; font-weight:600; font-family:var(--font-b); cursor:pointer; transition:all 0.15s; border:1.5px solid var(--border); background:white; color:var(--ink-2); }
+    .btn:hover { border-color:var(--border-2); background:var(--surface-2); }
+    .btn svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.8; }
+    .btn.purple { background:var(--accent); color:white; border-color:var(--accent); box-shadow:0 1px 4px rgba(105,65,198,0.3); }
+    .btn.purple:hover { background:var(--accent-2); box-shadow:0 2px 8px rgba(105,65,198,0.4); }
+    .btn .spin-btn { width:13px; height:13px; border:2px solid rgba(255,255,255,0.3); border-top-color:white; border-radius:50%; animation:spin 0.6s linear infinite; display:none; }
+    .btn.loading .spin-btn { display:block; }
+
+    /* ═══ CALENDAR LAYOUT ═══ */
+    .calendar-wrap { display:flex; flex:1; overflow:hidden; }
+
+    /* Calendar main */
+    .calendar-main { flex:1; display:flex; flex-direction:column; overflow:hidden; min-width:0; }
+
+    /* Platform legend strip */
+    .plat-legend { display:flex; align-items:center; gap:14px; padding:10px 20px; border-bottom:1px solid var(--border); background:white; flex-wrap:wrap; }
+    .plat-leg-item { display:flex; align-items:center; gap:5px; font-size:12px; font-weight:500; color:var(--ink-3); cursor:pointer; }
+    .plat-leg-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+    .plat-leg-item.dimmed { opacity:0.35; }
+    .plat-leg-sep { flex:1; }
+    .post-count-badge { font-size:12px; color:var(--ink-3); }
+
+    /* Day header row */
+    .cal-days-header { display:grid; grid-template-columns:repeat(7,1fr); background:white; border-bottom:1px solid var(--border); }
+    .cal-day-hd { padding:10px 0; text-align:center; font-size:11.5px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.5px; }
+
+    /* Calendar grid */
+    .cal-grid { flex:1; display:grid; grid-template-columns:repeat(7,1fr); grid-template-rows:repeat(6,1fr); border-left:1px solid var(--border); overflow:hidden; }
+
+    .cal-cell {
+      border-right:1px solid var(--border);
+      border-bottom:1px solid var(--border);
+      padding:8px 8px 6px;
+      min-height:110px;
+      display:flex; flex-direction:column; gap:3px;
+      cursor:pointer; transition:background 0.1s;
+      position:relative; overflow:hidden;
+    }
+    .cal-cell:hover { background:var(--accent-soft); }
+    .cal-cell.other-month { background:var(--surface); }
+    .cal-cell.other-month .cell-date { color:var(--ink-4); }
+    .cal-cell.today { background:var(--accent-soft); }
+    .cal-cell.today::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:var(--accent); }
+    .cal-cell.selected { background:var(--accent-soft); box-shadow:inset 0 0 0 1.5px var(--accent); }
+
+    .cell-date { font-family:var(--font-d); font-size:13px; font-weight:700; color:var(--ink-2); align-self:flex-end; width:24px; height:24px; display:flex; align-items:center; justify-content:center; border-radius:50%; flex-shrink:0; margin-bottom:2px; }
+    .cal-cell.today .cell-date { background:var(--accent); color:white; }
+
+    .post-pill {
+      display:flex; align-items:center; gap:4px;
+      padding:3px 7px; border-radius:var(--r-full);
+      font-size:11px; font-weight:600;
+      cursor:pointer; transition:all 0.1s;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+      max-width:100%;
+    }
+    .post-pill:hover { filter:brightness(0.92); transform:translateX(1px); }
+    .post-pill .pill-dot { width:5px; height:5px; border-radius:50%; flex-shrink:0; }
+    .post-pill .pill-text { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+    .post-pill .pill-icon { flex-shrink:0; font-size:10px; }
+
+    .pill-tw { background:var(--c-tw-soft); color:var(--c-tw); }
+    .pill-ig { background:var(--c-ig-soft); color:var(--c-ig); }
+    .pill-fb { background:var(--c-fb-soft); color:var(--c-fb); }
+    .pill-li { background:var(--c-li-soft); color:var(--c-li); }
+    .pill-draft { background:var(--surface-3); color:var(--ink-3); }
+
+    .more-posts { font-size:10.5px; color:var(--ink-3); font-weight:600; padding:2px 4px; cursor:pointer; }
+    .more-posts:hover { color:var(--accent); }
+
+    /* Shimmer loading effect on cells */
+    .cal-cell.loading::after {
+      content:''; position:absolute; inset:0;
+      background:linear-gradient(90deg,transparent,rgba(105,65,198,0.05),transparent);
+      animation:shimmer 1.2s ease infinite;
+    }
+
+    /* ── Side Panel ── */
+    .side-panel {
+      width:320px; flex-shrink:0;
+      background:white; border-left:1px solid var(--border);
+      display:flex; flex-direction:column;
+      transition:width 0.3s ease; overflow:hidden;
+    }
+    .side-panel.collapsed { width:0; }
+
+    .sp-head { padding:16px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+    .sp-title { font-family:var(--font-d); font-size:15px; font-weight:700; color:var(--ink); }
+    .sp-date { font-size:12px; color:var(--ink-3); margin-top:2px; }
+    .sp-close { width:26px; height:26px; border-radius:var(--r-xs); border:1.5px solid var(--border); background:none; display:flex; align-items:center; justify-content:center; cursor:pointer; transition:background 0.15s; }
+    .sp-close:hover { background:var(--surface-2); }
+    .sp-close svg { width:13px; height:13px; stroke:var(--ink-3); fill:none; stroke-width:2; }
+
+    .sp-body { flex:1; overflow-y:auto; padding:16px 18px; display:flex; flex-direction:column; gap:14px; }
+
+    .sp-post-card {
+      background:var(--surface); border:1.5px solid var(--border); border-radius:var(--r-sm);
+      padding:14px; cursor:pointer; transition:all 0.15s;
+    }
+    .sp-post-card:hover { border-color:var(--accent); box-shadow:var(--shadow-sm); }
+    .sp-post-card.selected-post { border-color:var(--accent); background:var(--accent-soft); }
+
+    .sp-post-plat { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+    .sp-plat-badge { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:var(--r-full); }
+    .sp-status { font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:var(--r-full); }
+    .s-scheduled { background:var(--accent-soft); color:var(--accent); }
+    .s-published { background:var(--green-soft); color:var(--green); }
+    .s-draft { background:var(--surface-3); color:var(--ink-3); }
+    .s-failed { background:var(--red-soft); color:var(--red); }
+
+    .sp-post-content { font-size:13px; color:var(--ink-2); line-height:1.55; margin-bottom:8px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+    .sp-post-time { font-size:11.5px; color:var(--ink-4); display:flex; align-items:center; gap:4px; }
+    .sp-post-time svg { width:11px; height:11px; stroke:var(--ink-4); fill:none; stroke-width:1.8; }
+    .sp-post-actions { display:flex; gap:6px; margin-top:10px; }
+    .sp-action-btn { flex:1; padding:6px; border-radius:var(--r-xs); border:1.5px solid var(--border); background:white; font-size:11.5px; font-weight:600; color:var(--ink-3); cursor:pointer; font-family:var(--font-b); transition:all 0.15s; text-align:center; }
+    .sp-action-btn:hover { background:var(--surface-2); color:var(--ink); }
+    .sp-action-btn.reschedule:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+    .sp-action-btn.del:hover { border-color:var(--red); color:var(--red); background:var(--red-soft); }
+
+    .sp-empty { text-align:center; padding:32px 20px; color:var(--ink-4); }
+    .sp-empty-icon { font-size:32px; margin-bottom:10px; }
+    .sp-empty-title { font-size:14px; font-weight:600; color:var(--ink-3); margin-bottom:6px; font-family:var(--font-d); }
+    .sp-empty-sub { font-size:12px; line-height:1.5; }
+    .sp-add-btn { width:100%; padding:9px; border-radius:var(--r-sm); border:2px dashed var(--border); background:none; font-size:12.5px; font-weight:600; color:var(--ink-3); cursor:pointer; font-family:var(--font-b); transition:all 0.15s; margin-top:4px; }
+    .sp-add-btn:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+
+    /* ── Reschedule Modal ── */
+    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.35); z-index:500; align-items:center; justify-content:center; backdrop-filter:blur(6px); }
+    .modal-overlay.open { display:flex; }
+    .modal { background:white; border:1px solid var(--border); border-radius:var(--r); padding:26px; width:420px; max-width:92vw; box-shadow:var(--shadow-lg); animation:scaleIn 0.25s ease both; }
+    .modal-title { font-family:var(--font-d); font-size:18px; font-weight:800; color:var(--ink); margin-bottom:6px; }
+    .modal-sub { font-size:13px; color:var(--ink-3); margin-bottom:20px; line-height:1.5; }
+    .field { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+    .field label { font-size:11px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.5px; }
+    .field input, .field select { padding:9px 13px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13.5px; font-family:var(--font-b); color:var(--ink); background:var(--surface-2); outline:none; transition:all 0.2s; }
+    .field input:focus, .field select:focus { border-color:var(--accent); background:white; box-shadow:0 0 0 3px rgba(105,65,198,0.08); }
+    .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:20px; }
+
+    /* Mini calendar (week view) */
+    .week-view-wrap { flex:1; display:flex; flex-direction:column; overflow:hidden; }
+    .week-time-grid { flex:1; display:grid; grid-template-columns:48px repeat(7,1fr); overflow-y:auto; }
+    .time-col { border-right:1px solid var(--border); }
+    .time-slot { height:48px; display:flex; align-items:flex-start; justify-content:flex-end; padding:4px 8px 0; font-size:10px; color:var(--ink-4); font-weight:600; border-bottom:1px solid var(--border); }
+    .week-day-col { border-right:1px solid var(--border); position:relative; }
+    .week-day-hd { font-size:12px; font-weight:700; color:var(--ink-2); padding:10px 8px; text-align:center; border-bottom:1px solid var(--border); background:white; position:sticky; top:0; z-index:1; }
+    .week-day-hd.today { color:var(--accent); }
+    .week-slot { height:48px; border-bottom:1px solid var(--border); padding:2px 4px; }
+    .week-pill { background:var(--accent-soft); border:1px solid rgba(105,65,198,0.2); border-radius:4px; padding:2px 6px; font-size:10.5px; font-weight:600; color:var(--accent); cursor:pointer; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; transition:all 0.1s; }
+    .week-pill:hover { background:var(--accent); color:white; }
+
+    /* Toast */
+    .toast { position:fixed; bottom:24px; right:24px; padding:11px 18px; border-radius:var(--r-sm); font-size:13px; font-weight:500; display:flex; align-items:center; gap:9px; box-shadow:var(--shadow-lg); z-index:1000; transform:translateY(80px); opacity:0; transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+    .toast.show { transform:translateY(0); opacity:1; }
+    .toast.success { background:var(--accent); color:white; }
+    .toast.error { background:var(--red); color:white; }
+    .toast.info { background:var(--ink); color:white; }
+
+    .spin { width:20px; height:20px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.7s linear infinite; display:inline-block; }
+
+    ::-webkit-scrollbar { width:5px; height:5px; } ::-webkit-scrollbar-track { background:transparent; } ::-webkit-scrollbar-thumb { background:var(--border-2); border-radius:4px; }
+    @media (max-width:1100px) { .side-panel { width:280px; } }
+    @media (max-width:768px) { :root{--sidebar-w:0px;} .sidebar{display:none;} .main{margin-left:0;} .side-panel{display:none;} }
+  </style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div>
+    <span class="brand-name">SocialSync</span>
+  </div>
+  <nav class="sidebar-nav">
+    <span class="nav-label">Main</span>
+    <a class="nav-item" href="/dashboard/"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+    <a class="nav-item" href="/create-post/"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>Create Post</a>
+    <a class="nav-item" href="/inbox/"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Inbox</a>
+    <span class="nav-label">Insights</span>
+    <a class="nav-item" href="/analytics/"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Analytics</a>
+    <a class="nav-item" href="/growth/"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Growth</a>
+    <a class="nav-item" href="/reports/"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Reports</a>
+    <span class="nav-label">Manage</span>
+    <a class="nav-item active" href="/scheduler/"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>Scheduler</a>
+    <a class="nav-item" href="/team/"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>Team</a>
+    <a class="nav-item" href="/competitors/"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>Competitors</a>
+    <a class="nav-item" href="/automation/"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>AI Automation</a>
+    <a class="nav-item" href="/login/" onclick="localStorage.clear()"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Logout</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar" id="sidebar-avatar">U</div>
+      <div>
+        <div class="user-name" id="sidebar-username">Loading…</div>
+        <div class="user-role-lbl">Social Manager</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="nav-arrows">
+        <div class="arrow-btn" onclick="prevMonth()"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></div>
+        <div class="arrow-btn" onclick="nextMonth()"><svg viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></div>
+      </div>
+      <div class="topbar-month" id="topbar-month">March 2026</div>
+      <button class="today-btn" onclick="goToday()">Today</button>
+    </div>
+    <div class="topbar-right">
+      <div class="view-toggle">
+        <button class="view-btn active" onclick="setView('month',this)">Month</button>
+        <button class="view-btn" onclick="setView('week',this)">Week</button>
+        <button class="view-btn" onclick="setView('list',this)">List</button>
+      </div>
+      <button class="btn purple" onclick="window.location.href='/create-post/'">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Schedule Post
+      </button>
+    </div>
+  </div>
+
+  <!-- Calendar Body -->
+  <div class="calendar-wrap">
+
+    <!-- Main Calendar -->
+    <div class="calendar-main" id="calendar-main">
+
+      <!-- Platform legend -->
+      <div class="plat-legend">
+        <div class="plat-leg-item" onclick="togglePlatFilter('twitter',this)">
+          <div class="plat-leg-dot" style="background:var(--c-tw);"></div> 𝕏 Twitter
+        </div>
+        <div class="plat-leg-item" onclick="togglePlatFilter('instagram',this)">
+          <div class="plat-leg-dot" style="background:var(--c-ig);"></div> Instagram
+        </div>
+        <div class="plat-leg-item" onclick="togglePlatFilter('facebook',this)">
+          <div class="plat-leg-dot" style="background:var(--c-fb);"></div> Facebook
+        </div>
+        <div class="plat-leg-item" onclick="togglePlatFilter('linkedin',this)">
+          <div class="plat-leg-dot" style="background:var(--c-li);"></div> LinkedIn
+        </div>
+        <span class="plat-leg-sep"></span>
+        <span class="post-count-badge" id="post-count-badge">— posts this month</span>
+      </div>
+
+      <!-- Day headers -->
+      <div class="cal-days-header">
+        <div class="cal-day-hd">Sun</div>
+        <div class="cal-day-hd">Mon</div>
+        <div class="cal-day-hd">Tue</div>
+        <div class="cal-day-hd">Wed</div>
+        <div class="cal-day-hd">Thu</div>
+        <div class="cal-day-hd">Fri</div>
+        <div class="cal-day-hd">Sat</div>
+      </div>
+
+      <!-- Month grid -->
+      <div class="cal-grid" id="cal-grid">
+        <!-- Filled by JS -->
+      </div>
+
+      <!-- Week view (hidden by default) -->
+      <div class="week-view-wrap" id="week-view" style="display:none;">
+        <div class="week-time-grid" id="week-time-grid"></div>
+      </div>
+
+      <!-- List view (hidden by default) -->
+      <div id="list-view" style="display:none;flex:1;overflow-y:auto;padding:20px 24px;"></div>
+
+    </div>
+
+    <!-- Side Panel -->
+    <div class="side-panel" id="side-panel">
+      <div class="sp-head">
+        <div>
+          <div class="sp-title" id="sp-title">Select a Day</div>
+          <div class="sp-date" id="sp-date">Click any date to see posts</div>
+        </div>
+        <div class="sp-close" onclick="closeSidePanel()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div>
+      </div>
+      <div class="sp-body" id="sp-body">
+        <div class="sp-empty">
+          <div class="sp-empty-icon">📅</div>
+          <div class="sp-empty-title">Pick a date</div>
+          <div class="sp-empty-sub">Click any day on the calendar to view and manage posts scheduled for that day.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Reschedule Modal -->
+<div class="modal-overlay" id="reschedule-modal">
+  <div class="modal">
+    <div class="modal-title">Reschedule Post</div>
+    <div class="modal-sub" id="reschedule-sub">Pick a new date and time for this post.</div>
+    <input type="hidden" id="reschedule-post-id"/>
+    <div class="field">
+      <label>New Date</label>
+      <input type="date" id="reschedule-date"/>
+    </div>
+    <div class="field">
+      <label>New Time</label>
+      <input type="time" id="reschedule-time" value="09:00"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeReschedule()">Cancel</button>
+      <button class="btn purple" onclick="confirmReschedule()" id="reschedule-btn">
+        <div class="spin-btn"></div>Reschedule
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><span id="toast-msg">Done</span></div>
+
+<script>
+  const API = 'http://127.0.0.1:8000/api';
+  function getToken() { return localStorage.getItem('access_token'); }
+  function authHeaders() { return { 'Content-Type':'application/json','Authorization':`Bearer ${getToken()}` }; }
+  async function apiFetch(url, opts={}) {
+    opts.headers = { ...authHeaders(), ...(opts.headers||{}) };
+    const res = await fetch(url, opts);
+    if (res.status===401) { window.location.href='/login/'; return null; }
+    return res.ok ? res.json() : res.json().catch(()=>null);
+  }
+
+  let today = new Date();
+  let viewYear = today.getFullYear();
+  let viewMonth = today.getMonth();
+  let allPosts = [];
+  let selectedDate = null;
+  let hiddenPlats = new Set();
+  let currentView = 'month';
+
+  const platMeta = {
+    twitter:   { color:'var(--c-tw)',  soft:'var(--c-tw-soft)',  pillCls:'pill-tw',  icon:'𝕏'  },
+    instagram: { color:'var(--c-ig)',  soft:'var(--c-ig-soft)',  pillCls:'pill-ig',  icon:'📸' },
+    facebook:  { color:'var(--c-fb)',  soft:'var(--c-fb-soft)',  pillCls:'pill-fb',  icon:'📘' },
+    linkedin:  { color:'var(--c-li)',  soft:'var(--c-li-soft)',  pillCls:'pill-li',  icon:'🔗' },
+  };
+
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const dayNames   = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  function fmt12(dt) {
+    return dt.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true});
+  }
+  function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+
+  // ── Init ──
+  (async()=>{
+    if (!getToken()) { window.location.href='/login/'; return; }
+    loadProfile();
+    await loadPosts();
+    renderCalendar();
+  })();
+
+  async function loadProfile() {
+    const d = await apiFetch(`${API}/auth/profile/`);
+    if (!d) return;
+    const n = d.username||'User';
+    document.getElementById('sidebar-username').textContent = n;
+    document.getElementById('sidebar-avatar').textContent = n.charAt(0).toUpperCase();
+  }
+
+  async function loadPosts() {
+    // Load scheduled posts for ±2 months range
+    const start = new Date(viewYear, viewMonth - 1, 1);
+    const end   = new Date(viewYear, viewMonth + 2, 1);
+    const fmt = d => d.toISOString().split('T')[0];
+
+    const d = await apiFetch(`${API}/posts/?status=scheduled,published,draft&scheduled_after=${fmt(start)}&scheduled_before=${fmt(end)}&page_size=200`);
+    allPosts = d?.results || d || [];
+    updatePostCountBadge();
+  }
+
+  function updatePostCountBadge() {
+    const monthPosts = allPosts.filter(p => {
+      const dt = getPostDate(p);
+      return dt && dt.getFullYear()===viewYear && dt.getMonth()===viewMonth;
+    });
+    document.getElementById('post-count-badge').textContent = `${monthPosts.length} post${monthPosts.length!==1?'s':''} this month`;
+  }
+
+  function getPostDate(p) {
+    const raw = p.scheduled_time || p.published_at || p.created_at;
+    if (!raw) return null;
+    return new Date(raw);
+  }
+
+  function postsByDate(dateStr) {
+    return allPosts.filter(p => {
+      const dt = getPostDate(p);
+      if (!dt) return false;
+      if (hiddenPlats.has(p.platform)) return false;
+      return ymd(dt) === dateStr;
+    });
+  }
+
+  // ── Calendar render ──
+  function renderCalendar() {
+    document.getElementById('topbar-month').textContent = `${monthNames[viewMonth]} ${viewYear}`;
+
+    if (currentView === 'month') renderMonthView();
+    else if (currentView === 'week') renderWeekView();
+    else renderListView();
+
+    updatePostCountBadge();
+  }
+
+  function renderMonthView() {
+    document.getElementById('cal-grid').style.display = 'grid';
+    document.getElementById('week-view').style.display = 'none';
+    document.getElementById('list-view').style.display = 'none';
+    document.querySelector('.cal-days-header').style.display = 'grid';
+
+    const grid = document.getElementById('cal-grid');
+    const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+    const cells = [];
+    // Prev month padding
+    for (let i = firstDay - 1; i >= 0; i--) {
+      const d = new Date(viewYear, viewMonth - 1, prevMonthDays - i);
+      cells.push({ date: d, other: true });
+    }
+    // Current month
+    for (let i = 1; i <= daysInMonth; i++) {
+      cells.push({ date: new Date(viewYear, viewMonth, i), other: false });
+    }
+    // Next month padding
+    const remaining = 42 - cells.length;
+    for (let i = 1; i <= remaining; i++) {
+      cells.push({ date: new Date(viewYear, viewMonth + 1, i), other: true });
+    }
+
+    grid.innerHTML = cells.map(cell => {
+      const ds = ymd(cell.date);
+      const posts = postsByDate(ds);
+      const isToday = ds === ymd(today);
+      const isSelected = ds === selectedDate;
+      const cls = ['cal-cell', cell.other?'other-month':'', isToday?'today':'', isSelected?'selected':''].filter(Boolean).join(' ');
+
+      const pills = posts.slice(0,3).map(p => {
+        const m = platMeta[p.platform] || { pillCls:'pill-draft', icon:'📝' };
+        const content = (p.content||p.body||'').slice(0,24);
+        const statusDot = p.status==='published' ? '✓ ' : p.status==='failed' ? '✗ ' : '';
+        return `<div class="post-pill ${m.pillCls}" onclick="openPost(event,'${p.id}','${ds}')" title="${(p.content||p.body||'').slice(0,80)}">
+          <span class="pill-icon">${m.icon}</span>
+          <span class="pill-text">${statusDot}${content||'(no content)'}</span>
+        </div>`;
+      }).join('');
+
+      const more = posts.length > 3 ? `<div class="more-posts" onclick="selectDay(event,'${ds}')">+${posts.length - 3} more</div>` : '';
+
+      return `<div class="${cls}" data-date="${ds}" onclick="selectDay(event,'${ds}')">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:2px;"><div class="cell-date">${cell.date.getDate()}</div></div>
+        ${pills}${more}
+      </div>`;
+    }).join('');
+  }
+
+  function renderWeekView() {
+    document.getElementById('cal-grid').style.display = 'none';
+    document.getElementById('week-view').style.display = 'flex';
+    document.getElementById('list-view').style.display = 'none';
+    document.querySelector('.cal-days-header').style.display = 'none';
+
+    // Find the start of current week
+    const weekStart = new Date(today);
+    weekStart.setDate(today.getDate() - today.getDay());
+
+    const wrap = document.getElementById('week-time-grid');
+    const hours = Array.from({length:24},(_,i)=>i);
+    const days  = Array.from({length:7},(_,i)=>{ const d=new Date(weekStart); d.setDate(d.getDate()+i); return d; });
+
+    let html = `<div class="time-col">${hours.map(h=>`<div class="time-slot">${h===0?'12am':h<12?h+'am':h===12?'12pm':(h-12)+'pm'}</div>`).join('')}</div>`;
+    days.forEach(d => {
+      const ds = ymd(d);
+      const isToday2 = ds === ymd(today);
+      const posts = postsByDate(ds);
+      // Build hour slots
+      const slots = hours.map(h => {
+        const hourPosts = posts.filter(p=>{ const dt=getPostDate(p); return dt&&dt.getHours()===h; });
+        const pills = hourPosts.map(p=>{
+          const m = platMeta[p.platform]||{icon:'📝'};
+          return `<div class="week-pill" onclick="openPost(event,'${p.id}','${ds}')">${m.icon} ${(p.content||'').slice(0,16)}</div>`;
+        }).join('');
+        return `<div class="week-slot">${pills}</div>`;
+      }).join('');
+      html += `<div class="week-day-col">
+        <div class="week-day-hd ${isToday2?'today':''}">${dayNames[d.getDay()]} ${d.getDate()}</div>
+        ${slots}
+      </div>`;
+    });
+
+    wrap.innerHTML = html;
+    document.getElementById('topbar-month').textContent = `Week of ${weekStart.toLocaleDateString('en-US',{month:'long',day:'numeric'})}`;
+  }
+
+  function renderListView() {
+    document.getElementById('cal-grid').style.display = 'none';
+    document.getElementById('week-view').style.display = 'none';
+    document.getElementById('list-view').style.display = 'block';
+    document.querySelector('.cal-days-header').style.display = 'none';
+
+    const el = document.getElementById('list-view');
+    // Group posts by date
+    const monthPosts = allPosts.filter(p=>{
+      const dt=getPostDate(p);
+      if(!dt||hiddenPlats.has(p.platform)) return false;
+      return dt.getFullYear()===viewYear && dt.getMonth()===viewMonth;
+    }).sort((a,b)=>new Date(getPostDate(a))-new Date(getPostDate(b)));
+
+    if (!monthPosts.length) {
+      el.innerHTML = `<div style="text-align:center;padding:60px;color:var(--ink-4);">
+        <div style="font-size:40px;margin-bottom:12px;">📅</div>
+        <div style="font-size:16px;font-weight:700;font-family:var(--font-d);color:var(--ink-3);margin-bottom:6px;">No posts this month</div>
+        <div style="font-size:13px;">Schedule posts to see them here</div>
+      </div>`;
+      return;
+    }
+
+    const grouped = {};
+    monthPosts.forEach(p=>{ const ds=ymd(getPostDate(p)); (grouped[ds]||(grouped[ds]=[])).push(p); });
+
+    el.innerHTML = Object.entries(grouped).map(([ds,posts])=>{
+      const d = new Date(ds+'T00:00:00');
+      const label = d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+      const rows = posts.map(p=>{
+        const m = platMeta[p.platform]||{color:'var(--ink-4)',icon:'📝',pillCls:'pill-draft'};
+        const dt = getPostDate(p);
+        const time = dt?fmt12(dt):'—';
+        const statusCls = {scheduled:'s-scheduled',published:'s-published',draft:'s-draft',failed:'s-failed'}[p.status]||'s-draft';
+        return `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
+          <div style="font-size:18px;">${m.icon}</div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${(p.content||p.body||'(No content)').slice(0,60)}</div>
+            <div style="font-size:11.5px;color:var(--ink-4);margin-top:2px;">${p.platform} · ${time}</div>
+          </div>
+          <span class="sp-status ${statusCls}">${p.status}</span>
+          <button style="padding:5px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:11.5px;background:white;cursor:pointer;font-family:var(--font-b);" onclick="openReschedule('${p.id}','${ds}')">Reschedule</button>
+        </div>`;
+      }).join('');
+      return `<div style="margin-bottom:20px;">
+        <div style="font-family:var(--font-d);font-size:14px;font-weight:700;color:var(--ink);padding:8px 0;border-bottom:2px solid var(--accent);margin-bottom:4px;">${label}</div>
+        ${rows}
+      </div>`;
+    }).join('');
+  }
+
+  function setView(v, btn) {
+    currentView = v;
+    document.querySelectorAll('.view-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    renderCalendar();
+  }
+
+  // ── Navigation ──
+  function prevMonth() {
+    viewMonth--;
+    if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+    loadPosts().then(renderCalendar);
+  }
+  function nextMonth() {
+    viewMonth++;
+    if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+    loadPosts().then(renderCalendar);
+  }
+  function goToday() {
+    viewYear = today.getFullYear();
+    viewMonth = today.getMonth();
+    loadPosts().then(()=>{ renderCalendar(); selectDay(null, ymd(today)); });
+  }
+
+  // ── Platform filter ──
+  function togglePlatFilter(plat, el) {
+    if (hiddenPlats.has(plat)) { hiddenPlats.delete(plat); el.classList.remove('dimmed'); }
+    else { hiddenPlats.add(plat); el.classList.add('dimmed'); }
+    renderCalendar();
+    if (selectedDate) renderSidePanel(selectedDate);
+  }
+
+  // ── Day selection ──
+  function selectDay(e, ds) {
+    if (e) e.stopPropagation();
+    selectedDate = ds;
+    renderCalendar();
+    renderSidePanel(ds);
+  }
+
+  function renderSidePanel(ds) {
+    const d = new Date(ds+'T00:00:00');
+    const label = d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+    const posts = postsByDate(ds);
+
+    document.getElementById('sp-title').textContent = d.toLocaleDateString('en-US',{weekday:'long'});
+    document.getElementById('sp-date').textContent = d.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+    document.getElementById('side-panel').classList.remove('collapsed');
+
+    const body = document.getElementById('sp-body');
+    if (!posts.length) {
+      body.innerHTML = `
+        <div class="sp-empty">
+          <div class="sp-empty-icon">✨</div>
+          <div class="sp-empty-title">Nothing scheduled</div>
+          <div class="sp-empty-sub">No posts scheduled for this day.</div>
+        </div>
+        <button class="sp-add-btn" onclick="window.location.href='/create-post/'">
+          + Schedule a post for this day
+        </button>`;
+      return;
+    }
+
+    body.innerHTML = posts.map(p => {
+      const m = platMeta[p.platform]||{color:'#888',icon:'📝',pillCls:''};
+      const dt = getPostDate(p);
+      const time = dt?fmt12(dt):'—';
+      const statusCls = {scheduled:'s-scheduled',published:'s-published',draft:'s-draft',failed:'s-failed'}[p.status]||'s-draft';
+      const content = p.content || p.body || '(No content)';
+      return `
+        <div class="sp-post-card" id="sp-card-${p.id}">
+          <div class="sp-post-plat">
+            <span class="sp-plat-badge" style="background:${m.soft||'var(--surface-3)'};color:${m.color||'var(--ink-3)'};">${m.icon} ${p.platform||'—'}</span>
+            <span class="sp-status ${statusCls}">${p.status}</span>
+          </div>
+          <div class="sp-post-content">${content}</div>
+          <div class="sp-post-time">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            ${time}
+          </div>
+          <div class="sp-post-actions">
+            <button class="sp-action-btn reschedule" onclick="openReschedule('${p.id}','${ds}')">Reschedule</button>
+            <button class="sp-action-btn" onclick="window.location.href='create-post.html?edit=${p.id}'">Edit</button>
+            <button class="sp-action-btn del" onclick="deletePost('${p.id}','${ds}')">Delete</button>
+          </div>
+        </div>`;
+    }).join('') + `<button class="sp-add-btn" onclick="window.location.href='/create-post/'">+ Add another post</button>`;
+  }
+
+  function openPost(e, postId, ds) {
+    e.stopPropagation();
+    selectDay(null, ds);
+    // Highlight the specific card
+    setTimeout(()=>{
+      document.querySelectorAll('.sp-post-card').forEach(c=>c.classList.remove('selected-post'));
+      document.getElementById(`sp-card-${postId}`)?.classList.add('selected-post');
+    }, 50);
+  }
+
+  function closeSidePanel() {
+    selectedDate = null;
+    document.getElementById('side-panel').classList.add('collapsed');
+    renderCalendar();
+  }
+
+  // ── Reschedule ──
+  function openReschedule(postId, ds) {
+    document.getElementById('reschedule-post-id').value = postId;
+    const p = allPosts.find(p=>String(p.id)===String(postId));
+    document.getElementById('reschedule-sub').textContent = `Rescheduling: "${(p?.content||'').slice(0,40)}"`;
+    document.getElementById('reschedule-date').value = ds;
+    document.getElementById('reschedule-time').value = '09:00';
+    document.getElementById('reschedule-modal').classList.add('open');
+  }
+  function closeReschedule() { document.getElementById('reschedule-modal').classList.remove('open'); }
+
+  async function confirmReschedule() {
+    const id = document.getElementById('reschedule-post-id').value;
+    const date = document.getElementById('reschedule-date').value;
+    const time = document.getElementById('reschedule-time').value;
+    if (!date || !time) { showToast('Pick a date and time', 'error'); return; }
+
+    const btn = document.getElementById('reschedule-btn');
+    btn.classList.add('loading');
+
+    const dt = new Date(`${date}T${time}:00`).toISOString();
+    const d = await apiFetch(`${API}/posts/${id}/`, {
+      method:'PATCH',
+      body: JSON.stringify({ scheduled_time: dt, status:'scheduled' })
+    });
+
+    btn.classList.remove('loading');
+    closeReschedule();
+
+    if (d) {
+      showToast('Post rescheduled ✓', 'success');
+      // Update local
+      const idx = allPosts.findIndex(p=>String(p.id)===String(id));
+      if (idx!==-1) allPosts[idx].scheduled_time = dt;
+      renderCalendar();
+      if (selectedDate) renderSidePanel(selectedDate);
+    } else {
+      showToast('Failed to reschedule', 'error');
+    }
+  }
+
+  // ── Delete ──
+  async function deletePost(id, ds) {
+    if (!confirm('Delete this scheduled post?')) return;
+    const res = await fetch(`${API}/posts/${id}/`, { method:'DELETE', headers:authHeaders() });
+    if (res.ok || res.status===204) {
+      showToast('Post deleted', 'info');
+      allPosts = allPosts.filter(p=>String(p.id)!==String(id));
+      renderCalendar();
+      renderSidePanel(ds);
+    } else {
+      showToast('Failed to delete', 'error');
+    }
+  }
+
+  let toastTimer;
+  function showToast(msg,type='success'){
+    const t=document.getElementById('toast');
+    document.getElementById('toast-msg').textContent=msg;
+    t.className=`toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>t.classList.remove('show'),3500);
+  }
+
+  document.getElementById('reschedule-modal').addEventListener('click',e=>{
+    if(e.target.id==='reschedule-modal') closeReschedule();
+  });
+</script>
+</body>
+</html>

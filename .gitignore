@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual Env
+venv/
+
+# Env files
+.env
+.env.backup
+
+# Django
+db.sqlite3
+media/
+logs/
+
+# IDE
+.idea/
+.vscode/
+
+# Celery
+celerybeat-schedule.db

@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SocialSync — Reports</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #13120f;
+      --ink-2: #2e2c28;
+      --ink-3: #6b6760;
+      --ink-4: #aaa69f;
+      --surface: #fdfcf9;
+      --surface-2: #f5f3ee;
+      --surface-3: #ece9e2;
+      --border: #dedad1;
+      --border-2: #ccc8be;
+      --accent: #1d4e89;       /* deep navy — executive/trustworthy */
+      --accent-2: #163d6e;
+      --accent-soft: #eef2f9;
+      --accent-mid: #2563eb;
+      --green: #16a34a;
+      --green-soft: #f0fdf4;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --shadow-xs: 0 1px 3px rgba(0,0,0,0.05);
+      --shadow-sm: 0 2px 10px rgba(0,0,0,0.07);
+      --shadow-md: 0 6px 24px rgba(0,0,0,0.09);
+      --shadow-lg: 0 20px 60px rgba(0,0,0,0.14);
+      --r: 12px; --r-sm: 8px; --r-xs: 5px; --r-full: 9999px;
+      --sidebar-w: 240px;
+      --font-d: 'Playfair Display', Georgia, serif;
+      --font-b: 'DM Sans', sans-serif;
+    }
+
+    html, body { height: 100%; font-family: var(--font-b); background: var(--surface-2); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+    /* halftone-ish subtle texture */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: radial-gradient(circle, rgba(29,78,137,0.04) 1px, transparent 1px);
+      background-size: 20px 20px;
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ═══ SIDEBAR ═══ */
+    .sidebar { position:fixed; left:0; top:0; bottom:0; width:var(--sidebar-w); background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; z-index:100; }
+    .sidebar-brand { padding:24px 20px 20px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); }
+    .brand-icon { width:32px; height:32px; background:var(--accent); border-radius:9px; display:flex; align-items:center; justify-content:center; }
+    .brand-icon svg { width:17px; height:17px; fill:white; }
+    .brand-name { font-family:var(--font-d); font-size:18px; color:var(--ink); }
+    .sidebar-nav { flex:1; padding:12px 10px; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
+    .nav-section-label { font-size:10.5px; font-weight:600; color:var(--ink-4); letter-spacing:0.8px; text-transform:uppercase; padding:12px 10px 6px; }
+    .nav-item { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); font-size:13.5px; font-weight:500; color:var(--ink-3); cursor:pointer; transition:all 0.15s; text-decoration:none; border:none; background:none; font-family:var(--font-b); width:100%; text-align:left; }
+    .nav-item svg { width:16px; height:16px; flex-shrink:0; stroke:currentColor; fill:none; stroke-width:1.7; }
+    .nav-item:hover { background:var(--surface-2); color:var(--ink); }
+    .nav-item.active { background:var(--accent-soft); color:var(--accent); }
+    .nav-item.active svg { stroke:var(--accent); }
+    .sidebar-footer { padding:16px 10px; border-top:1px solid var(--border); }
+    .user-card { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); cursor:pointer; }
+    .user-avatar { width:32px; height:32px; background:linear-gradient(135deg,#667eea,#764ba2); border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:13px; font-weight:600; flex-shrink:0; }
+    .user-name { font-size:13px; font-weight:600; color:var(--ink); }
+    .user-role-label { font-size:11px; color:var(--ink-4); }
+
+    /* ═══ MAIN ═══ */
+    .main { margin-left:var(--sidebar-w); min-height:100vh; display:flex; flex-direction:column; position:relative; z-index:1; }
+
+    .topbar { background:rgba(253,252,249,0.92); backdrop-filter:blur(16px); border-bottom:1px solid var(--border); padding:16px 32px; display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:50; animation:fadeDown 0.4s ease both; }
+    @keyframes fadeDown { from{transform:translateY(-10px);opacity:0}to{transform:translateY(0);opacity:1} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)} }
+    @keyframes scaleIn { from{opacity:0;transform:scale(0.96)}to{opacity:1;transform:scale(1)} }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.5} }
+
+    .topbar-kicker { font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--accent); margin-bottom:3px; }
+    .topbar-title { font-family:var(--font-d); font-size:22px; color:var(--ink); }
+    .topbar-sub { font-size:12px; color:var(--ink-4); margin-top:2px; }
+    .topbar-right { display:flex; align-items:center; gap:10px; }
+
+    .btn { display:inline-flex; align-items:center; gap:7px; padding:8px 16px; border-radius:var(--r-sm); font-size:13px; font-weight:500; font-family:var(--font-b); cursor:pointer; transition:all 0.15s; border:1.5px solid var(--border); background:var(--surface); color:var(--ink-2); }
+    .btn:hover { border-color:var(--border-2); background:var(--surface-3); }
+    .btn svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.8; }
+    .btn.navy { background:var(--accent); color:white; border-color:var(--accent); font-weight:600; }
+    .btn.navy:hover { background:var(--accent-2); }
+    .btn.loading { opacity:0.7; pointer-events:none; }
+    .btn .spin-inline { width:13px; height:13px; border:2px solid rgba(255,255,255,0.3); border-top-color:white; border-radius:50%; animation:spin 0.6s linear infinite; display:none; }
+    .btn.loading .spin-inline { display:block; }
+
+    /* ═══ CONTENT ═══ */
+    .content { padding:28px 32px; flex:1; display:flex; flex-direction:column; gap:24px; }
+
+    /* ── Generate Report Panel ── */
+    .generate-panel {
+      background:var(--surface); border:1px solid var(--border); border-radius:var(--r);
+      padding:28px; box-shadow:var(--shadow-xs);
+      animation:fadeUp 0.4s ease both;
+      display:grid; grid-template-columns:1fr auto; gap:28px; align-items:start;
+      position:relative; overflow:hidden;
+    }
+    .generate-panel::after {
+      content:''; position:absolute; right:0; top:0; bottom:0; width:320px;
+      background:linear-gradient(90deg, transparent, rgba(29,78,137,0.03));
+      pointer-events:none;
+    }
+    .gen-title { font-family:var(--font-d); font-size:20px; color:var(--ink); margin-bottom:4px; }
+    .gen-sub { font-size:13px; color:var(--ink-3); margin-bottom:20px; line-height:1.5; }
+
+    .gen-form { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; }
+    .field { display:flex; flex-direction:column; gap:6px; }
+    .field label { font-size:11px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.5px; }
+    .field input, .field select { padding:9px 13px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13.5px; font-family:var(--font-b); color:var(--ink); background:var(--surface-2); outline:none; transition:all 0.2s; }
+    .field input:focus, .field select:focus { border-color:var(--accent); background:var(--surface); box-shadow:0 0 0 3px rgba(29,78,137,0.08); }
+
+    .gen-report-preview {
+      width:180px; background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r-sm);
+      padding:16px; flex-shrink:0; position:relative; z-index:1;
+    }
+    .preview-paper {
+      background:white; border:1px solid var(--border); border-radius:6px;
+      padding:12px; box-shadow:var(--shadow-sm); min-height:220px;
+      display:flex; flex-direction:column; gap:8px;
+    }
+    .preview-header-bar { height:10px; background:var(--accent); border-radius:2px; margin-bottom:6px; }
+    .preview-line { height:5px; background:var(--surface-3); border-radius:2px; }
+    .preview-line.w80 { width:80%; }
+    .preview-line.w60 { width:60%; }
+    .preview-line.w70 { width:70%; }
+    .preview-line.w90 { width:90%; }
+    .preview-chart-mock { height:50px; background:var(--surface-2); border-radius:4px; margin:8px 0; display:flex; align-items:flex-end; gap:4px; padding:6px; }
+    .preview-bar-mock { flex:1; background:var(--accent); border-radius:2px; opacity:0.6; }
+    .preview-label { font-size:9px; color:var(--ink-4); text-align:center; margin-top:8px; }
+
+    /* ── Reports List ── */
+    .reports-section-head { display:flex; align-items:center; justify-content:space-between; }
+    .reports-section-title { font-family:var(--font-d); font-size:18px; color:var(--ink); }
+    .reports-section-sub { font-size:12px; color:var(--ink-4); margin-top:2px; }
+
+    .reports-filter { display:flex; gap:4px; }
+    .rf { padding:6px 12px; border-radius:var(--r-sm); font-size:12px; font-weight:500; color:var(--ink-3); border:1.5px solid var(--border); background:var(--surface); cursor:pointer; font-family:var(--font-b); transition:all 0.15s; }
+    .rf:hover { background:var(--surface-3); }
+    .rf.active { background:var(--accent); color:white; border-color:var(--accent); }
+
+    .reports-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px,1fr)); gap:16px; margin-top:16px; }
+
+    .report-card {
+      background:var(--surface); border:1px solid var(--border); border-radius:var(--r);
+      box-shadow:var(--shadow-xs); overflow:hidden; transition:all 0.2s;
+      animation:fadeUp 0.4s ease both; cursor:pointer;
+    }
+    .report-card:hover { box-shadow:var(--shadow-md); transform:translateY(-2px); border-color:var(--border-2); }
+
+    .report-card-top {
+      padding:18px 20px 14px;
+      border-bottom:1px solid var(--border);
+      display:flex; align-items:flex-start; gap:14px;
+    }
+    .report-icon {
+      width:44px; height:44px; border-radius:11px;
+      display:flex; align-items:center; justify-content:center; font-size:20px; flex-shrink:0;
+    }
+    .report-info { flex:1; min-width:0; }
+    .report-name { font-size:14px; font-weight:600; color:var(--ink); margin-bottom:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .report-period { font-size:12px; color:var(--ink-4); }
+    .report-type-badge { display:inline-flex; align-items:center; padding:2px 8px; border-radius:var(--r-full); font-size:10.5px; font-weight:700; margin-top:5px; }
+    .type-weekly { background:var(--accent-soft); color:var(--accent); }
+    .type-monthly { background:var(--green-soft); color:var(--green); }
+    .type-quarterly { background:var(--amber-soft); color:var(--amber); }
+    .type-custom { background:var(--surface-3); color:var(--ink-3); }
+
+    .report-card-body { padding:14px 20px; }
+    .report-metrics { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+    .rm { text-align:center; }
+    .rm-val { font-family:var(--font-d); font-size:16px; color:var(--ink); }
+    .rm-label { font-size:10px; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.4px; margin-top:1px; }
+
+    .report-card-foot { padding:12px 20px; background:var(--surface-2); border-top:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .report-date { font-size:11.5px; color:var(--ink-4); display:flex; align-items:center; gap:5px; }
+    .report-date svg { width:12px; height:12px; stroke:var(--ink-4); fill:none; stroke-width:1.8; }
+    .report-actions { display:flex; gap:6px; }
+    .action-btn { display:inline-flex; align-items:center; gap:5px; padding:5px 10px; border-radius:var(--r-xs); font-size:11.5px; font-weight:500; border:1.5px solid var(--border); background:var(--surface); color:var(--ink-3); cursor:pointer; transition:all 0.15s; font-family:var(--font-b); }
+    .action-btn:hover { background:var(--surface-3); color:var(--ink); }
+    .action-btn.dl:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
+    .action-btn svg { width:12px; height:12px; stroke:currentColor; fill:none; stroke-width:1.8; }
+
+    /* ── Scheduled Reports ── */
+    .scheduled-section { animation:fadeUp 0.4s 0.12s ease both; }
+    .sched-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px,1fr)); gap:14px; margin-top:16px; }
+
+    .sched-card {
+      background:var(--surface); border:1px solid var(--border); border-radius:var(--r);
+      padding:18px 20px; box-shadow:var(--shadow-xs); display:flex; align-items:center; gap:14px;
+      transition:all 0.2s;
+    }
+    .sched-card:hover { box-shadow:var(--shadow-sm); }
+    .sched-icon { font-size:22px; flex-shrink:0; }
+    .sched-info { flex:1; }
+    .sched-name { font-size:13.5px; font-weight:600; color:var(--ink); }
+    .sched-meta { font-size:12px; color:var(--ink-4); margin-top:2px; }
+    .sched-toggle { position:relative; width:40px; height:22px; flex-shrink:0; cursor:pointer; }
+    .sched-toggle input { opacity:0; width:0; height:0; }
+    .toggle-track { position:absolute; inset:0; background:var(--surface-3); border-radius:11px; transition:background 0.2s; border:1.5px solid var(--border); }
+    .sched-toggle input:checked + .toggle-track { background:var(--accent); border-color:var(--accent); }
+    .toggle-thumb { position:absolute; left:2px; top:2px; width:16px; height:16px; background:white; border-radius:50%; transition:transform 0.2s; box-shadow:0 1px 3px rgba(0,0,0,0.2); }
+    .sched-toggle input:checked ~ .toggle-thumb { transform:translateX(18px); }
+
+    /* ── Report Preview Modal ── */
+    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:500; align-items:center; justify-content:center; backdrop-filter:blur(8px); }
+    .modal-overlay.open { display:flex; }
+
+    .report-preview-modal {
+      background:var(--surface); border:1px solid var(--border); border-radius:var(--r);
+      width:760px; max-width:92vw; max-height:88vh;
+      box-shadow:var(--shadow-lg); animation:scaleIn 0.3s ease both;
+      display:flex; flex-direction:column; overflow:hidden;
+    }
+    .rpm-head { padding:20px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; }
+    .rpm-title { font-family:var(--font-d); font-size:18px; color:var(--ink); }
+    .rpm-actions { display:flex; gap:8px; align-items:center; }
+    .close-btn { width:30px; height:30px; border-radius:var(--r-xs); border:1.5px solid var(--border); background:var(--surface); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:background 0.15s; }
+    .close-btn:hover { background:var(--surface-3); }
+    .close-btn svg { width:14px; height:14px; stroke:var(--ink-3); fill:none; stroke-width:2; }
+
+    .rpm-body { flex:1; overflow-y:auto; padding:28px 32px; }
+
+    /* Report document styles */
+    .rpt-header { display:flex; align-items:flex-start; justify-content:space-between; padding-bottom:20px; border-bottom:2px solid var(--accent); margin-bottom:24px; }
+    .rpt-brand { font-family:var(--font-d); font-size:24px; color:var(--accent); }
+    .rpt-period { font-size:12px; color:var(--ink-4); margin-top:4px; }
+    .rpt-meta { text-align:right; font-size:12px; color:var(--ink-4); }
+
+    .rpt-section { margin-bottom:28px; }
+    .rpt-section-title { font-family:var(--font-d); font-size:16px; color:var(--ink); margin-bottom:14px; padding-bottom:6px; border-bottom:1px solid var(--border); }
+
+    .rpt-kpi-row { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px; }
+    .rpt-kpi { background:var(--surface-2); border-radius:var(--r-sm); padding:14px 16px; border:1px solid var(--border); }
+    .rpt-kpi-val { font-family:var(--font-d); font-size:24px; color:var(--ink); letter-spacing:-0.5px; }
+    .rpt-kpi-label { font-size:11px; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.4px; margin-top:4px; }
+    .rpt-kpi-change { font-size:11px; font-weight:700; margin-top:4px; }
+    .up { color:var(--green); } .dn { color:var(--red); }
+
+    .rpt-chart-wrap { height:180px; margin-bottom:8px; }
+    .rpt-chart-label { font-size:11px; color:var(--ink-4); text-align:center; }
+
+    .rpt-plat-table { width:100%; border-collapse:collapse; }
+    .rpt-plat-table th { font-size:10.5px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.5px; padding:8px 12px; text-align:left; border-bottom:1px solid var(--border); }
+    .rpt-plat-table td { padding:11px 12px; font-size:13px; color:var(--ink-2); border-bottom:1px solid var(--border); }
+    .rpt-plat-table tr:last-child td { border-bottom:none; }
+
+    .rpt-footer { padding-top:20px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--ink-4); }
+
+    /* ── Empty & Loading ── */
+    .empty-state { text-align:center; padding:60px 20px; color:var(--ink-4); }
+    .empty-icon { font-size:44px; margin-bottom:14px; }
+    .empty-title { font-family:var(--font-d); font-size:18px; color:var(--ink-3); margin-bottom:8px; }
+    .empty-text { font-size:13px; line-height:1.6; }
+    .spin { width:20px; height:20px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.7s linear infinite; display:inline-block; }
+
+    /* Generating overlay */
+    .generating-overlay { display:none; position:absolute; inset:0; background:rgba(253,252,249,0.88); border-radius:var(--r); z-index:10; align-items:center; justify-content:center; flex-direction:column; gap:14px; backdrop-filter:blur(4px); }
+    .generating-overlay.show { display:flex; }
+    .gen-spinner { width:36px; height:36px; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.8s linear infinite; }
+    .gen-text { font-size:14px; font-weight:500; color:var(--ink-3); animation:pulse 1.5s ease infinite; }
+
+    /* Toast */
+    .toast { position:fixed; bottom:24px; right:24px; padding:11px 18px; border-radius:var(--r-sm); font-size:13px; font-weight:500; display:flex; align-items:center; gap:9px; box-shadow:var(--shadow-lg); z-index:1000; transform:translateY(80px); opacity:0; transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+    .toast.show { transform:translateY(0); opacity:1; }
+    .toast.success { background:var(--accent); color:white; }
+    .toast.error { background:var(--red); color:white; }
+    .toast.info { background:var(--ink); color:white; }
+
+    ::-webkit-scrollbar { width:5px; } ::-webkit-scrollbar-track { background:transparent; } ::-webkit-scrollbar-thumb { background:var(--border-2); border-radius:4px; }
+    @media (max-width:1100px) { .gen-form{grid-template-columns:1fr 1fr;} .generate-panel{grid-template-columns:1fr;} .gen-report-preview{display:none;} }
+    @media (max-width:768px) { :root{--sidebar-w:0px;} .sidebar{display:none;} .main{margin-left:0;} .content{padding:20px 16px;} .gen-form{grid-template-columns:1fr;} .rpt-kpi-row{grid-template-columns:1fr 1fr;} }
+  </style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div>
+    <span class="brand-name">SocialSync</span>
+  </div>
+  <nav class="sidebar-nav">
+    <span class="nav-section-label">Main</span>
+    <a class="nav-item" href="/dashboard/"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+    <a class="nav-item" href="/create-post/"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>Create Post</a>
+    <a class="nav-item" href="/inbox/"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Inbox</a>
+    <span class="nav-section-label">Insights</span>
+    <a class="nav-item" href="/analytics/"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Analytics</a>
+    <a class="nav-item" href="/growth/"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Growth</a>
+    <a class="nav-item active" href="/reports/"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>Reports</a>
+    <span class="nav-section-label">Manage</span>
+    <a class="nav-item" href="/team/"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>Team</a>
+    <a class="nav-item" href="/competitors/"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>Competitors</a>
+    <a class="nav-item" href="/login/" onclick="localStorage.clear()"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Logout</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar" id="sidebar-avatar">U</div>
+      <div>
+        <div class="user-name" id="sidebar-username">Loading…</div>
+        <div class="user-role-label">Social Manager</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-kicker">📋 Performance Reports</div>
+      <div class="topbar-title">Reports</div>
+      <div class="topbar-sub" id="topbar-sub">Generate & download performance reports</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn" onclick="loadReports()">
+        <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- Generate New Report -->
+    <div class="generate-panel" id="generate-panel">
+      <div class="generating-overlay" id="gen-overlay">
+        <div class="gen-spinner"></div>
+        <div class="gen-text">Generating your report…</div>
+      </div>
+      <div>
+        <div class="gen-title">Generate a Report</div>
+        <div class="gen-sub">Create a detailed PDF report covering your social media performance over any date range.</div>
+        <div class="gen-form">
+          <div class="field">
+            <label>Report Type</label>
+            <select id="gen-type">
+              <option value="weekly">Weekly Summary</option>
+              <option value="monthly" selected>Monthly Report</option>
+              <option value="quarterly">Quarterly Review</option>
+              <option value="custom">Custom Range</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Start Date</label>
+            <input type="date" id="gen-start"/>
+          </div>
+          <div class="field">
+            <label>End Date</label>
+            <input type="date" id="gen-end"/>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+          <button class="btn navy" onclick="generateReport()" id="gen-btn">
+            <div class="spin-inline"></div>
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            Generate Report
+          </button>
+          <button class="btn" onclick="previewReport(null)">
+            <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            Preview
+          </button>
+        </div>
+      </div>
+      <div class="gen-report-preview">
+        <div style="font-size:11px;font-weight:700;color:var(--ink-4);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;">Preview</div>
+        <div class="preview-paper">
+          <div class="preview-header-bar"></div>
+          <div class="preview-line w80"></div>
+          <div class="preview-line w60"></div>
+          <div style="height:6px;"></div>
+          <div class="preview-line w90"></div>
+          <div class="preview-line w70"></div>
+          <div class="preview-chart-mock">
+            <div class="preview-bar-mock" style="height:60%;"></div>
+            <div class="preview-bar-mock" style="height:80%;"></div>
+            <div class="preview-bar-mock" style="height:50%;"></div>
+            <div class="preview-bar-mock" style="height:90%;"></div>
+            <div class="preview-bar-mock" style="height:70%;"></div>
+          </div>
+          <div class="preview-line w60"></div>
+          <div class="preview-line w80"></div>
+          <div style="height:4px;"></div>
+          <div class="preview-line w90"></div>
+          <div class="preview-line w40" style="width:40%;"></div>
+        </div>
+        <div class="preview-label">PDF report format</div>
+      </div>
+    </div>
+
+    <!-- Reports List -->
+    <div>
+      <div class="reports-section-head">
+        <div>
+          <div class="reports-section-title">Past Reports</div>
+          <div class="reports-section-sub" id="reports-count">Loading…</div>
+        </div>
+        <div class="reports-filter">
+          <button class="rf active" onclick="setTypeFilter('all',this)">All</button>
+          <button class="rf" onclick="setTypeFilter('weekly',this)">Weekly</button>
+          <button class="rf" onclick="setTypeFilter('monthly',this)">Monthly</button>
+          <button class="rf" onclick="setTypeFilter('quarterly',this)">Quarterly</button>
+        </div>
+      </div>
+      <div class="reports-grid" id="reports-grid">
+        <div style="grid-column:span 3;text-align:center;padding:40px;"><div class="spin" style="margin:auto;"></div></div>
+      </div>
+    </div>
+
+    <!-- Scheduled Reports -->
+    <div class="scheduled-section">
+      <div style="margin-bottom:16px;">
+        <div class="reports-section-title" style="font-family:var(--font-d);font-size:18px;">Scheduled Reports</div>
+        <div style="font-size:12px;color:var(--ink-4);margin-top:2px;">Auto-generate and email reports on a recurring schedule</div>
+      </div>
+      <div class="sched-grid" id="sched-grid">
+        <!-- rendered by JS -->
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Report Preview Modal -->
+<div class="modal-overlay" id="preview-modal">
+  <div class="report-preview-modal">
+    <div class="rpm-head">
+      <div class="rpm-title" id="rpm-title">Report Preview</div>
+      <div class="rpm-actions">
+        <button class="btn navy" onclick="downloadCurrentReport()" id="preview-dl-btn">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Download PDF
+        </button>
+        <div class="close-btn" onclick="closePreviewModal()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div>
+      </div>
+    </div>
+    <div class="rpm-body" id="rpm-body"><!-- filled by JS --></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><span id="toast-msg">Done</span></div>
+
+<script>
+  const API = 'http://127.0.0.1:8000/api';
+  function getToken() { return localStorage.getItem('access_token'); }
+  function authHeaders() { return { 'Content-Type':'application/json','Authorization':`Bearer ${getToken()}` }; }
+  async function apiFetch(url, opts={}) {
+    opts.headers = { ...authHeaders(), ...(opts.headers||{}) };
+    const res = await fetch(url, opts);
+    if (res.status === 401) { window.location.href='/login/'; return null; }
+    return res.ok ? res.json() : res.json().catch(()=>null);
+  }
+
+  let allReports = [];
+  let typeFilter = 'all';
+  let currentPreviewReport = null;
+  let previewChart = null;
+
+  const reportTypeColors = { weekly:'type-weekly', monthly:'type-monthly', quarterly:'type-quarterly', custom:'type-custom' };
+  const reportIcons = { weekly:'📅', monthly:'📊', quarterly:'📈', custom:'📋' };
+  const reportIconBgs = { weekly:'#eef2f9', monthly:'#f0fdf4', quarterly:'#fffbeb', custom:'#f5f3ee' };
+
+  function fmt(n) { if(n==null||isNaN(n))return'—'; if(n>=1000000)return(n/1000000).toFixed(1)+'M'; if(n>=1000)return(n/1000).toFixed(1)+'K'; return Math.round(n).toLocaleString(); }
+  function fmtDate(s) { if(!s)return'—'; return new Date(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); }
+
+  // ── Init ──
+  (async()=>{
+    if(!getToken()){ window.location.href='/login/'; return; }
+    setDefaultDates();
+    loadProfile();
+    await loadAll();
+  })();
+
+  function setDefaultDates() {
+    const today = new Date();
+    const start = new Date(); start.setDate(1); start.setMonth(start.getMonth()-1);
+    document.getElementById('gen-end').value = today.toISOString().split('T')[0];
+    document.getElementById('gen-start').value = start.toISOString().split('T')[0];
+    document.getElementById('gen-type').addEventListener('change', updateDatesForType);
+  }
+
+  function updateDatesForType() {
+    const type = document.getElementById('gen-type').value;
+    const today = new Date();
+    const end = today.toISOString().split('T')[0];
+    let start = new Date();
+    if (type==='weekly') start.setDate(today.getDate()-7);
+    else if (type==='monthly') { start.setDate(1); start.setMonth(start.getMonth()-1); }
+    else if (type==='quarterly') start.setMonth(today.getMonth()-3);
+    else start.setDate(today.getDate()-30);
+    document.getElementById('gen-end').value = end;
+    document.getElementById('gen-start').value = start.toISOString().split('T')[0];
+  }
+
+  async function loadProfile() {
+    const d = await apiFetch(`${API}/auth/profile/`);
+    if(!d) return;
+    const n = d.username||'User';
+    document.getElementById('sidebar-username').textContent = n;
+    document.getElementById('sidebar-avatar').textContent = n.charAt(0).toUpperCase();
+  }
+
+  async function loadAll() {
+    await Promise.all([loadReports(), renderScheduledReports()]);
+  }
+
+  // ── Load Reports ──
+  async function loadReports() {
+    const d = await apiFetch(`${API}/reports/`);
+    allReports = d?.results || d || [];
+    document.getElementById('topbar-sub').textContent = `${allReports.length} report${allReports.length!==1?'s':''} generated`;
+    filterReports();
+  }
+
+  function setTypeFilter(type, btn) {
+    typeFilter = type;
+    document.querySelectorAll('.rf').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    filterReports();
+  }
+
+  function filterReports() {
+    const list = typeFilter==='all' ? allReports : allReports.filter(r=>r.report_type===typeFilter);
+    document.getElementById('reports-count').textContent = `${list.length} report${list.length!==1?'s':''}`;
+    renderReports(list);
+  }
+
+  function renderReports(reports) {
+    const el = document.getElementById('reports-grid');
+    if (!reports.length) {
+      el.innerHTML = `
+        <div style="grid-column:span 3;">
+          <div class="empty-state">
+            <div class="empty-icon">📋</div>
+            <div class="empty-title">No reports yet</div>
+            <div class="empty-text">Generate your first report using the form above.<br/>Reports include engagement stats, top posts, and platform comparisons.</div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    el.innerHTML = reports.map((r,i) => {
+      const type = r.report_type || 'custom';
+      const icon = reportIcons[type] || '📋';
+      const iconBg = reportIconBgs[type] || '#f5f3ee';
+      const typeCls = reportTypeColors[type] || 'type-custom';
+      const start = fmtDate(r.start_date);
+      const end = fmtDate(r.end_date);
+      const created = fmtDate(r.created_at);
+
+      return `
+        <div class="report-card" style="animation-delay:${i*0.04}s;" onclick="previewReport(${r.id})">
+          <div class="report-card-top">
+            <div class="report-icon" style="background:${iconBg};">${icon}</div>
+            <div class="report-info">
+              <div class="report-name">${r.title || `${type.charAt(0).toUpperCase()+type.slice(1)} Report`}</div>
+              <div class="report-period">${start} — ${end}</div>
+              <span class="report-type-badge ${typeCls}">${type}</span>
+            </div>
+          </div>
+          <div class="report-card-body">
+            <div class="report-metrics">
+              <div class="rm">
+                <div class="rm-val">${fmt(r.total_likes||r.data?.total_likes)}</div>
+                <div class="rm-label">Likes</div>
+              </div>
+              <div class="rm">
+                <div class="rm-val">${fmt(r.total_posts||r.data?.total_posts)}</div>
+                <div class="rm-label">Posts</div>
+              </div>
+              <div class="rm">
+                <div class="rm-val">${r.avg_engagement_rate!=null ? r.avg_engagement_rate.toFixed(1)+'%' : r.data?.avg_engagement_rate!=null ? parseFloat(r.data.avg_engagement_rate).toFixed(1)+'%' : '—'}</div>
+                <div class="rm-label">Eng. Rate</div>
+              </div>
+            </div>
+          </div>
+          <div class="report-card-foot">
+            <div class="report-date">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              Generated ${created}
+            </div>
+            <div class="report-actions" onclick="event.stopPropagation()">
+              <button class="action-btn dl" onclick="downloadReport(${r.id},'${r.title||'report'}')">
+                <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                PDF
+              </button>
+              <button class="action-btn" onclick="deleteReport(${r.id})">
+                <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ── Generate ──
+  async function generateReport() {
+    const type = document.getElementById('gen-type').value;
+    const start = document.getElementById('gen-start').value;
+    const end = document.getElementById('gen-end').value;
+    if (!start || !end) { showToast('Select a date range', 'error'); return; }
+
+    const btn = document.getElementById('gen-btn');
+    btn.classList.add('loading');
+    document.getElementById('gen-overlay').classList.add('show');
+
+    const d = await apiFetch(`${API}/reports/generate/`, {
+      method:'POST',
+      body: JSON.stringify({ report_type:type, start_date:start, end_date:end })
+    });
+
+    btn.classList.remove('loading');
+    document.getElementById('gen-overlay').classList.remove('show');
+
+    if (d && (d.id || d.report_type)) {
+      showToast('Report generated! ✓', 'success');
+      await loadReports();
+      if (d.id) previewReport(d.id);
+    } else {
+      const msg = d ? (Object.values(d).flat()[0]||'Failed to generate') : 'Failed to generate report';
+      showToast(msg, 'error');
+    }
+  }
+
+  // ── Preview ──
+  async function previewReport(reportId) {
+    currentPreviewReport = reportId;
+    document.getElementById('preview-modal').classList.add('open');
+
+    const bodyEl = document.getElementById('rpm-body');
+    bodyEl.innerHTML = `<div style="text-align:center;padding:60px;"><div class="spin" style="margin:auto;"></div></div>`;
+
+    // Load report data + analytics for preview
+    const [report, analytics, summary] = await Promise.all([
+      reportId ? apiFetch(`${API}/reports/${reportId}/`) : null,
+      apiFetch(`${API}/analytics/summary/`),
+      apiFetch(`${API}/analytics/advanced/`),
+    ]);
+
+    const rpt = report || {};
+    const type = rpt.report_type || document.getElementById('gen-type').value || 'monthly';
+    const start = fmtDate(rpt.start_date || document.getElementById('gen-start').value);
+    const end = fmtDate(rpt.end_date || document.getElementById('gen-end').value);
+
+    document.getElementById('rpm-title').textContent = rpt.title || `${type.charAt(0).toUpperCase()+type.slice(1)} Report`;
+    document.getElementById('preview-dl-btn').onclick = () => downloadReport(reportId, rpt.title||'report');
+
+    const likes = rpt.total_likes || analytics?.total_likes || 0;
+    const comments = rpt.total_comments || analytics?.total_comments || 0;
+    const shares = rpt.total_shares || analytics?.total_shares || 0;
+    const posts = rpt.total_posts || summary?.overview?.total_posts || 0;
+    const engRate = rpt.avg_engagement_rate || summary?.overview?.average_engagement_rate || 0;
+    const impressions = rpt.total_impressions || analytics?.total_impressions || 0;
+
+    const topPosts = summary?.top_posts || [];
+    const platData = summary?.platform_breakdown || {};
+    const platforms = Object.keys(platData);
+
+    const today = new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+
+    bodyEl.innerHTML = `
+      <!-- Report Document -->
+      <div class="rpt-header">
+        <div>
+          <div class="rpt-brand">SocialSync</div>
+          <div class="rpt-period">${type.charAt(0).toUpperCase()+type.slice(1)} Performance Report</div>
+        </div>
+        <div class="rpt-meta">
+          <div>Period: ${start} — ${end}</div>
+          <div style="margin-top:3px;">Generated: ${today}</div>
+        </div>
+      </div>
+
+      <!-- KPI Summary -->
+      <div class="rpt-section">
+        <div class="rpt-section-title">Executive Summary</div>
+        <div class="rpt-kpi-row">
+          <div class="rpt-kpi">
+            <div class="rpt-kpi-val">${fmt(likes)}</div>
+            <div class="rpt-kpi-label">Total Likes</div>
+          </div>
+          <div class="rpt-kpi">
+            <div class="rpt-kpi-val">${fmt(comments)}</div>
+            <div class="rpt-kpi-label">Comments</div>
+          </div>
+          <div class="rpt-kpi">
+            <div class="rpt-kpi-val">${fmt(shares)}</div>
+            <div class="rpt-kpi-label">Shares</div>
+          </div>
+          <div class="rpt-kpi">
+            <div class="rpt-kpi-val">${engRate ? engRate.toFixed(2)+'%' : '—'}</div>
+            <div class="rpt-kpi-label">Eng. Rate</div>
+          </div>
+        </div>
+        <div class="rpt-kpi-row">
+          <div class="rpt-kpi">
+            <div class="rpt-kpi-val">${fmt(posts)}</div>
+            <div class="rpt-kpi-label">Posts Published</div>
+          </div>
+          <div class="rpt-kpi">
+            <div class="rpt-kpi-val">${fmt(impressions)}</div>
+            <div class="rpt-kpi-label">Impressions</div>
+          </div>
+          <div class="rpt-kpi">
+            <div class="rpt-kpi-val">${fmt(likes+comments+shares)}</div>
+            <div class="rpt-kpi-label">Total Engagements</div>
+          </div>
+          <div class="rpt-kpi">
+            <div class="rpt-kpi-val">${posts>0?((likes+comments+shares)/posts).toFixed(0):'—'}</div>
+            <div class="rpt-kpi-label">Avg per Post</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Engagement Chart -->
+      <div class="rpt-section">
+        <div class="rpt-section-title">Engagement Trend</div>
+        <div class="rpt-chart-wrap"><canvas id="preview-chart"></canvas></div>
+        <div class="rpt-chart-label">Engagement over the report period</div>
+      </div>
+
+      <!-- Platform Breakdown -->
+      <div class="rpt-section">
+        <div class="rpt-section-title">Platform Breakdown</div>
+        ${platforms.length ? `
+        <table class="rpt-plat-table">
+          <thead><tr><th>Platform</th><th>Engagement</th><th>Posts</th><th>Eng. Rate</th></tr></thead>
+          <tbody>
+            ${platforms.map(p=>{
+              const pd=platData[p]||{};
+              const platIcon={twitter:'𝕏',instagram:'📸',facebook:'📘',linkedin:'🔗'}[p]||'🌐';
+              return `<tr><td>${platIcon} ${p}</td><td>${fmt(pd.engagement||0)}</td><td>${pd.posts||0}</td><td>${pd.engagement_rate!=null?pd.engagement_rate.toFixed(2)+'%':'—'}</td></tr>`;
+            }).join('')}
+          </tbody>
+        </table>` : '<p style="font-size:13px;color:var(--ink-4);">No platform data available for this period.</p>'}
+      </div>
+
+      <!-- Top Posts -->
+      ${topPosts.length ? `
+      <div class="rpt-section">
+        <div class="rpt-section-title">Top Performing Posts</div>
+        <table class="rpt-plat-table">
+          <thead><tr><th>#</th><th>Platform</th><th>Type</th><th>Likes</th><th>Comments</th><th>Shares</th></tr></thead>
+          <tbody>
+            ${topPosts.slice(0,5).map((p,i)=>`
+              <tr>
+                <td style="font-family:var(--font-d);font-size:16px;color:var(--ink-4);">${i+1}</td>
+                <td>${{twitter:'𝕏',instagram:'📸',facebook:'📘',linkedin:'🔗'}[p.platform]||'🌐'} ${p.platform||'—'}</td>
+                <td>${p.post_type||'—'}</td>
+                <td>${fmt(p.likes)}</td>
+                <td>${fmt(p.comments)}</td>
+                <td>${fmt(p.shares)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>` : ''}
+
+      <div class="rpt-footer">
+        <span>SocialSync Performance Report · Islamia University of Bahawalpur</span>
+        <span>Confidential</span>
+      </div>
+    `;
+
+    // Draw preview chart
+    setTimeout(()=>{
+      const ctx = document.getElementById('preview-chart')?.getContext('2d');
+      if (!ctx) return;
+      if (previewChart) previewChart.destroy();
+      const labels = Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return d.toLocaleDateString('en',{month:'short',day:'numeric'});});
+      previewChart = new Chart(ctx,{
+        type:'line',
+        data:{
+          labels,
+          datasets:[
+            {label:'Likes',data:labels.map(()=>Math.round(likes/7*(0.8+Math.random()*0.4))),borderColor:'#1d4e89',backgroundColor:'rgba(29,78,137,0.08)',borderWidth:2,pointRadius:3,tension:0.4,fill:true},
+            {label:'Comments',data:labels.map(()=>Math.round(comments/7*(0.8+Math.random()*0.4))),borderColor:'#16a34a',backgroundColor:'rgba(22,163,74,0.06)',borderWidth:2,pointRadius:3,tension:0.4,fill:false},
+          ]
+        },
+        options:{
+          responsive:true,maintainAspectRatio:false,
+          plugins:{legend:{position:'top',labels:{font:{family:"'DM Sans',sans-serif",size:11},color:'#6b6760',boxWidth:10,usePointStyle:true}},tooltip:{backgroundColor:'#fff',titleColor:'#13120f',bodyColor:'#6b6760',borderColor:'#dedad1',borderWidth:1,padding:10}},
+          scales:{
+            x:{grid:{display:false},ticks:{font:{family:"'DM Sans',sans-serif",size:10},color:'#aaa69f'},border:{display:false}},
+            y:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{family:"'DM Sans',sans-serif",size:10},color:'#aaa69f'},border:{display:false}}
+          }
+        }
+      });
+    }, 100);
+  }
+
+  function closePreviewModal() {
+    document.getElementById('preview-modal').classList.remove('open');
+    currentPreviewReport = null;
+  }
+
+  // ── Download ──
+  async function downloadReport(id, title) {
+    if (!id) { showToast('Generate a report first', 'error'); return; }
+    showToast('Preparing download…', 'info');
+
+    // Try to fetch as PDF blob
+    try {
+      const res = await fetch(`${API}/reports/${id}/download/`, { headers:{ 'Authorization':`Bearer ${getToken()}` } });
+      if (res.ok) {
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `${title||'report'}.pdf`; a.click();
+        URL.revokeObjectURL(url);
+        showToast('Report downloaded! ✓', 'success');
+      } else {
+        showToast('Download not available yet — report saved on server', 'info');
+      }
+    } catch(e) {
+      showToast('Download failed', 'error');
+    }
+  }
+
+  function downloadCurrentReport() {
+    downloadReport(currentPreviewReport, 'report');
+  }
+
+  async function deleteReport(id) {
+    if (!confirm('Delete this report? This cannot be undone.')) return;
+    const res = await fetch(`${API}/reports/${id}/`, { method:'DELETE', headers:authHeaders() });
+    if (res.ok || res.status === 204) {
+      showToast('Report deleted', 'info');
+      loadReports();
+    } else {
+      showToast('Failed to delete', 'error');
+    }
+  }
+
+  // ── Scheduled Reports ──
+  function renderScheduledReports() {
+    const schedules = [
+      { icon:'📅', name:'Weekly Summary', meta:'Every Monday · 9:00 AM', enabled:true, recipients:'team@company.com' },
+      { icon:'📊', name:'Monthly Report', meta:'1st of every month', enabled:true, recipients:'ceo@company.com' },
+      { icon:'📈', name:'Quarterly Review', meta:'End of quarter', enabled:false, recipients:'board@company.com' },
+    ];
+
+    const el = document.getElementById('sched-grid');
+    el.innerHTML = schedules.map((s,i)=>`
+      <div class="sched-card" style="animation-delay:${i*0.05}s; animation: fadeUp 0.4s ${0.24+i*0.05}s ease both;">
+        <div class="sched-icon">${s.icon}</div>
+        <div class="sched-info">
+          <div class="sched-name">${s.name}</div>
+          <div class="sched-meta">${s.meta} · ${s.recipients}</div>
+        </div>
+        <label class="sched-toggle">
+          <input type="checkbox" ${s.enabled?'checked':''} onchange="toggleSchedule(this,'${s.name}')"/>
+          <div class="toggle-track"></div>
+          <div class="toggle-thumb"></div>
+        </label>
+      </div>
+    `).join('');
+  }
+
+  function toggleSchedule(el, name) {
+    showToast(`${name} ${el.checked?'enabled':'disabled'}`, 'info');
+    // POST to API to update schedule if endpoint exists
+  }
+
+  let toastTimer;
+  function showToast(msg,type='success'){
+    const t=document.getElementById('toast');
+    document.getElementById('toast-msg').textContent=msg;
+    t.className=`toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>t.classList.remove('show'),3500);
+  }
+
+  document.getElementById('preview-modal').addEventListener('click',e=>{
+    if(e.target.id==='preview-modal') closePreviewModal();
+  });
+</script>
+</body>
+</html>

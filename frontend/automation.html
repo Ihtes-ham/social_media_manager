@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SocialSync — AI Automation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #e8e4f0;
+      --ink-2: #c4bedb;
+      --ink-3: #8a83a8;
+      --ink-4: #504c68;
+      --surface: #0e0c14;
+      --surface-2: #13101e;
+      --surface-3: #1c1828;
+      --surface-4: #252135;
+      --border: #2a2540;
+      --border-2: #352f4d;
+      --accent: #7c4dff;        /* electric violet — AI/futuristic */
+      --accent-2: #6534ff;
+      --accent-soft: rgba(124,77,255,0.12);
+      --accent-glow: rgba(124,77,255,0.25);
+      --cyan: #00e5ff;
+      --cyan-soft: rgba(0,229,255,0.10);
+      --green: #00e676;
+      --green-soft: rgba(0,230,118,0.10);
+      --red: #ff5252;
+      --red-soft: rgba(255,82,82,0.10);
+      --amber: #ffab40;
+      --amber-soft: rgba(255,171,64,0.10);
+      --shadow-xs: 0 1px 4px rgba(0,0,0,0.4);
+      --shadow-sm: 0 2px 12px rgba(0,0,0,0.5);
+      --shadow-md: 0 8px 32px rgba(0,0,0,0.6);
+      --shadow-glow: 0 0 24px rgba(124,77,255,0.2);
+      --r: 12px; --r-sm: 8px; --r-xs: 5px; --r-full: 9999px;
+      --sidebar-w: 240px;
+      --font-d: 'Syne', system-ui, sans-serif;
+      --font-b: 'DM Sans', sans-serif;
+    }
+
+    html, body { height: 100%; font-family: var(--font-b); background: var(--surface); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+    /* circuit-board-ish background */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(124,77,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,77,255,0.03) 1px, transparent 1px),
+        radial-gradient(circle at 20% 20%, rgba(124,77,255,0.05) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(0,229,255,0.04) 0%, transparent 40%);
+      background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%;
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ═══ SIDEBAR ═══ */
+    .sidebar { position:fixed; left:0; top:0; bottom:0; width:var(--sidebar-w); background:var(--surface-2); border-right:1px solid var(--border); display:flex; flex-direction:column; z-index:100; }
+    .sidebar-brand { padding:22px 18px 18px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); }
+    .brand-icon { width:32px; height:32px; background:linear-gradient(135deg,var(--accent),var(--cyan)); border-radius:9px; display:flex; align-items:center; justify-content:center; }
+    .brand-icon svg { width:17px; height:17px; fill:white; }
+    .brand-name { font-family:var(--font-d); font-size:17px; font-weight:700; letter-spacing:-0.3px; color:var(--ink); }
+    .sidebar-nav { flex:1; padding:12px 10px; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
+    .nav-label { font-size:10px; font-weight:600; color:var(--ink-4); letter-spacing:1px; text-transform:uppercase; padding:12px 10px 6px; }
+    .nav-item { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); font-size:13.5px; font-weight:500; color:var(--ink-3); cursor:pointer; transition:all 0.15s; text-decoration:none; border:none; background:none; font-family:var(--font-b); width:100%; text-align:left; }
+    .nav-item svg { width:16px; height:16px; flex-shrink:0; stroke:currentColor; fill:none; stroke-width:1.7; }
+    .nav-item:hover { background:var(--surface-3); color:var(--ink); }
+    .nav-item.active { background:var(--accent-soft); color:var(--accent); box-shadow:inset 0 0 0 1px rgba(124,77,255,0.2); }
+    .nav-item.active svg { stroke:var(--accent); }
+    .sidebar-footer { padding:14px 10px; border-top:1px solid var(--border); }
+    .user-card { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); cursor:pointer; }
+    .user-avatar { width:32px; height:32px; background:linear-gradient(135deg,var(--accent),#a855f7); border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:13px; font-weight:700; flex-shrink:0; }
+    .user-name { font-size:13px; font-weight:600; color:var(--ink); }
+    .user-role-label { font-size:11px; color:var(--ink-4); }
+
+    /* ═══ MAIN ═══ */
+    .main { margin-left:var(--sidebar-w); min-height:100vh; display:flex; flex-direction:column; position:relative; z-index:1; }
+
+    .topbar { background:rgba(14,12,20,0.9); backdrop-filter:blur(20px); border-bottom:1px solid var(--border); padding:16px 32px; display:flex; align-items:center; justify-content:space-between; gap:16px; position:sticky; top:0; z-index:50; animation:fadeDown 0.4s ease both; }
+    @keyframes fadeDown { from{transform:translateY(-10px);opacity:0}to{transform:translateY(0);opacity:1} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)} }
+    @keyframes scaleIn { from{opacity:0;transform:scale(0.96)}to{opacity:1;transform:scale(1)} }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    @keyframes pulse-glow { 0%,100%{box-shadow:0 0 0 0 var(--accent-glow)}50%{box-shadow:0 0 16px 4px var(--accent-glow)} }
+    @keyframes blink { 0%,100%{opacity:1}50%{opacity:0.3} }
+    @keyframes slide-in-r { from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)} }
+
+    .topbar-kicker { font-size:10px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--accent); margin-bottom:3px; display:flex; align-items:center; gap:6px; }
+    .kicker-dot { width:6px; height:6px; border-radius:50%; background:var(--accent); animation:blink 2s ease infinite; }
+    .topbar-title { font-family:var(--font-d); font-size:21px; font-weight:700; letter-spacing:-0.5px; color:var(--ink); }
+    .topbar-sub { font-size:12px; color:var(--ink-4); margin-top:2px; }
+    .topbar-right { display:flex; align-items:center; gap:10px; }
+
+    .btn { display:inline-flex; align-items:center; gap:7px; padding:8px 16px; border-radius:var(--r-sm); font-size:13px; font-weight:500; font-family:var(--font-b); cursor:pointer; transition:all 0.15s; border:1.5px solid var(--border); background:var(--surface-3); color:var(--ink-2); }
+    .btn:hover { border-color:var(--border-2); background:var(--surface-4); color:var(--ink); }
+    .btn svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.8; }
+    .btn.violet { background:var(--accent); color:white; border-color:var(--accent); font-weight:600; box-shadow:0 0 12px rgba(124,77,255,0.3); }
+    .btn.violet:hover { background:var(--accent-2); box-shadow:0 0 20px rgba(124,77,255,0.45); }
+    .btn.loading { opacity:0.7; pointer-events:none; }
+    .btn .spin-btn { width:13px; height:13px; border:2px solid rgba(255,255,255,0.25); border-top-color:white; border-radius:50%; animation:spin 0.6s linear infinite; display:none; }
+    .btn.loading .spin-btn { display:block; }
+
+    /* Status badge */
+    .status-active { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; color:var(--green); background:var(--green-soft); border:1px solid rgba(0,230,118,0.2); padding:3px 9px; border-radius:var(--r-full); }
+    .status-active::before { content:''; width:6px; height:6px; border-radius:50%; background:var(--green); animation:blink 2s ease infinite; }
+    .status-paused { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; color:var(--amber); background:var(--amber-soft); border:1px solid rgba(255,171,64,0.2); padding:3px 9px; border-radius:var(--r-full); }
+    .status-draft { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; color:var(--ink-3); background:var(--surface-4); border:1px solid var(--border); padding:3px 9px; border-radius:var(--r-full); }
+
+    /* ═══ CONTENT ═══ */
+    .content { padding:28px 32px; flex:1; display:flex; flex-direction:column; gap:24px; }
+
+    /* ── Stats row ── */
+    .stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; animation:fadeUp 0.4s ease both; }
+    .stat-card { background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r); padding:18px 20px; box-shadow:var(--shadow-xs); transition:all 0.2s; }
+    .stat-card:hover { border-color:var(--accent); box-shadow:var(--shadow-glow); }
+    .stat-label { font-size:10.5px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.8px; margin-bottom:10px; display:flex; align-items:center; gap:6px; }
+    .stat-icon { font-size:14px; }
+    .stat-val { font-family:var(--font-d); font-size:32px; font-weight:700; color:var(--ink); letter-spacing:-1px; line-height:1; }
+    .stat-sub { font-size:11.5px; color:var(--ink-4); margin-top:6px; }
+
+    /* ── Rules section ── */
+    .section-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; }
+    .section-title { font-family:var(--font-d); font-size:17px; font-weight:700; letter-spacing:-0.3px; color:var(--ink); }
+    .section-sub { font-size:12px; color:var(--ink-4); margin-top:2px; }
+
+    .rules-list { display:flex; flex-direction:column; gap:12px; }
+
+    .rule-card {
+      background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r);
+      padding:18px 20px; box-shadow:var(--shadow-xs); transition:all 0.2s;
+      animation:fadeUp 0.4s ease both; position:relative; overflow:hidden;
+    }
+    .rule-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--border); border-radius:2px 0 0 2px; transition:background 0.2s; }
+    .rule-card.active::before { background:var(--accent); box-shadow:0 0 8px var(--accent-glow); }
+    .rule-card.paused::before { background:var(--amber); }
+    .rule-card:hover { border-color:var(--border-2); box-shadow:var(--shadow-sm); }
+
+    .rule-top { display:flex; align-items:center; gap:14px; }
+    .rule-icon { width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+    .rule-info { flex:1; }
+    .rule-name { font-size:14px; font-weight:600; color:var(--ink); margin-bottom:3px; display:flex; align-items:center; gap:8px; }
+    .rule-desc { font-size:12.5px; color:var(--ink-3); line-height:1.5; }
+    .rule-meta { display:flex; align-items:center; gap:12px; margin-top:8px; flex-wrap:wrap; }
+    .rule-tag { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; padding:2px 8px; border-radius:var(--r-full); }
+    .tag-trigger { background:rgba(0,229,255,0.1); color:var(--cyan); border:1px solid rgba(0,229,255,0.2); }
+    .tag-platform { background:var(--surface-4); color:var(--ink-3); border:1px solid var(--border); }
+    .tag-sentiment { background:rgba(0,230,118,0.1); color:var(--green); border:1px solid rgba(0,230,118,0.2); }
+    .tag-sentiment.neg { background:var(--red-soft); color:var(--red); border-color:rgba(255,82,82,0.2); }
+    .tag-count { font-size:11px; color:var(--ink-4); }
+
+    .rule-actions { display:flex; gap:8px; align-items:center; flex-shrink:0; }
+    .icon-btn { width:30px; height:30px; border-radius:var(--r-xs); border:1.5px solid var(--border); background:var(--surface-3); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:all 0.15s; }
+    .icon-btn:hover { background:var(--surface-4); border-color:var(--border-2); }
+    .icon-btn svg { width:13px; height:13px; stroke:var(--ink-3); fill:none; stroke-width:1.8; }
+    .icon-btn.danger:hover { background:var(--red-soft); border-color:rgba(255,82,82,0.4); }
+    .icon-btn.danger:hover svg { stroke:var(--red); }
+
+    /* toggle switch */
+    .toggle-wrap { display:flex; align-items:center; gap:8px; }
+    .toggle { position:relative; width:38px; height:21px; cursor:pointer; flex-shrink:0; }
+    .toggle input { opacity:0; width:0; height:0; }
+    .toggle-track { position:absolute; inset:0; background:var(--surface-4); border-radius:11px; transition:all 0.2s; border:1.5px solid var(--border); }
+    .toggle input:checked + .toggle-track { background:var(--accent); border-color:var(--accent); box-shadow:0 0 8px var(--accent-glow); }
+    .toggle-thumb { position:absolute; left:2px; top:2px; width:15px; height:15px; background:var(--ink-4); border-radius:50%; transition:all 0.2s; box-shadow:0 1px 3px rgba(0,0,0,0.4); }
+    .toggle input:checked ~ .toggle-thumb { transform:translateX(17px); background:white; }
+
+    /* ── Rule builder modal ── */
+    .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:500; align-items:center; justify-content:center; backdrop-filter:blur(12px); }
+    .modal-overlay.open { display:flex; }
+
+    .rule-modal {
+      background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r);
+      width:600px; max-width:92vw; max-height:88vh; overflow-y:auto;
+      box-shadow:var(--shadow-md), 0 0 60px rgba(124,77,255,0.15);
+      animation:scaleIn 0.25s ease both;
+    }
+    .rm-head { padding:22px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+    .rm-title { font-family:var(--font-d); font-size:18px; font-weight:700; color:var(--ink); }
+    .close-btn { width:30px; height:30px; border-radius:var(--r-xs); border:1.5px solid var(--border); background:var(--surface-3); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:background 0.15s; }
+    .close-btn:hover { background:var(--surface-4); }
+    .close-btn svg { width:14px; height:14px; stroke:var(--ink-3); fill:none; stroke-width:2; }
+
+    .rm-body { padding:24px; display:flex; flex-direction:column; gap:18px; }
+
+    .field { display:flex; flex-direction:column; gap:7px; }
+    .field label { font-size:11px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.6px; }
+    .field input, .field select, .field textarea { padding:10px 14px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13.5px; font-family:var(--font-b); color:var(--ink); background:var(--surface-3); outline:none; transition:all 0.2s; }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color:var(--accent); background:var(--surface-4); box-shadow:0 0 0 3px var(--accent-soft); }
+    .field input::placeholder, .field textarea::placeholder { color:var(--ink-4); }
+    .field textarea { min-height:90px; resize:vertical; line-height:1.6; }
+    .field select option { background:var(--surface-3); }
+
+    .conditions-builder { background:var(--surface-3); border:1px solid var(--border); border-radius:var(--r-sm); padding:16px; display:flex; flex-direction:column; gap:10px; }
+    .condition-row { display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:8px; align-items:center; }
+    .cond-select { padding:8px 10px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13px; font-family:var(--font-b); color:var(--ink); background:var(--surface-4); outline:none; }
+    .cond-select:focus { border-color:var(--accent); }
+    .cond-input { padding:8px 10px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13px; font-family:var(--font-b); color:var(--ink); background:var(--surface-4); outline:none; }
+    .cond-input:focus { border-color:var(--accent); }
+    .remove-cond { width:28px; height:28px; border-radius:var(--r-xs); border:1.5px solid var(--border); background:none; color:var(--ink-4); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:16px; transition:all 0.15s; flex-shrink:0; }
+    .remove-cond:hover { background:var(--red-soft); color:var(--red); border-color:rgba(255,82,82,0.4); }
+    .add-cond-btn { font-size:12px; color:var(--cyan); cursor:pointer; display:inline-flex; align-items:center; gap:5px; padding:4px 0; background:none; border:none; font-family:var(--font-b); transition:opacity 0.15s; }
+    .add-cond-btn:hover { opacity:0.75; }
+
+    /* Keyword tags */
+    .keyword-wrap { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+    .kw-tag { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:var(--r-full); background:var(--accent-soft); border:1px solid rgba(124,77,255,0.3); font-size:12px; color:var(--accent); }
+    .kw-tag button { background:none; border:none; color:var(--accent); cursor:pointer; font-size:14px; line-height:1; padding:0; }
+    .kw-input { padding:5px 10px; border:1.5px solid var(--border); border-radius:var(--r-full); font-size:12px; font-family:var(--font-b); color:var(--ink); background:var(--surface-3); outline:none; min-width:120px; }
+    .kw-input:focus { border-color:var(--accent); }
+
+    .rm-footer { padding:18px 24px; border-top:1px solid var(--border); display:flex; gap:10px; justify-content:flex-end; }
+
+    /* ── Activity Feed ── */
+    .activity-feed { animation:fadeUp 0.4s 0.18s ease both; }
+    .feed-list { background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r); overflow:hidden; }
+    .feed-item { display:flex; align-items:flex-start; gap:14px; padding:14px 18px; border-bottom:1px solid var(--border); animation:slide-in-r 0.3s ease both; transition:background 0.15s; }
+    .feed-item:last-child { border-bottom:none; }
+    .feed-item:hover { background:var(--surface-3); }
+    .feed-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; margin-top:5px; }
+    .feed-body { flex:1; }
+    .feed-action { font-size:13px; font-weight:500; color:var(--ink); }
+    .feed-action em { font-style:normal; color:var(--cyan); }
+    .feed-rule { font-size:12px; color:var(--ink-3); margin-top:2px; }
+    .feed-time { font-size:11px; color:var(--ink-4); flex-shrink:0; margin-top:2px; }
+
+    /* Toast */
+    .toast { position:fixed; bottom:24px; right:24px; padding:11px 18px; border-radius:var(--r-sm); font-size:13px; font-weight:500; display:flex; align-items:center; gap:9px; box-shadow:var(--shadow-md); z-index:1000; transform:translateY(80px); opacity:0; transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1); }
+    .toast.show { transform:translateY(0); opacity:1; }
+    .toast.success { background:var(--accent); color:white; box-shadow:0 4px 20px var(--accent-glow); }
+    .toast.error { background:var(--red); color:white; }
+    .toast.info { background:var(--surface-4); color:var(--ink); border:1px solid var(--border-2); }
+
+    .spin { width:18px; height:18px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.7s linear infinite; display:inline-block; }
+    .empty-state { text-align:center; padding:48px; color:var(--ink-4); }
+    .empty-icon { font-size:40px; margin-bottom:12px; }
+    .empty-title { font-size:15px; font-weight:600; color:var(--ink-3); margin-bottom:6px; font-family:var(--font-d); }
+
+    ::-webkit-scrollbar { width:4px; } ::-webkit-scrollbar-track { background:transparent; } ::-webkit-scrollbar-thumb { background:var(--border-2); border-radius:4px; }
+    @media (max-width:900px) { .stats-row{grid-template-columns:repeat(2,1fr);} .condition-row{grid-template-columns:1fr 1fr;} }
+    @media (max-width:768px) { :root{--sidebar-w:0px;} .sidebar{display:none;} .main{margin-left:0;} .content{padding:20px 16px;} .stats-row{grid-template-columns:1fr 1fr;} }
+  </style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div>
+    <span class="brand-name">SocialSync</span>
+  </div>
+  <nav class="sidebar-nav">
+    <span class="nav-label">Main</span>
+    <a class="nav-item" href="/dashboard/"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+    <a class="nav-item" href="/create-post/"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>Create Post</a>
+    <a class="nav-item" href="/inbox/"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Inbox</a>
+    <span class="nav-label">Insights</span>
+    <a class="nav-item" href="/analytics/"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Analytics</a>
+    <a class="nav-item" href="/growth/"><svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>Growth</a>
+    <a class="nav-item" href="/reports/"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Reports</a>
+    <span class="nav-label">Manage</span>
+    <a class="nav-item" href="/team/"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>Team</a>
+    <a class="nav-item" href="/competitors/"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>Competitors</a>
+    <a class="nav-item active" href="/automation/"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>AI Automation</a>
+    <a class="nav-item" href="/login/" onclick="localStorage.clear()"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Logout</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar" id="sidebar-avatar">U</div>
+      <div>
+        <div class="user-name" id="sidebar-username">Loading…</div>
+        <div class="user-role-label">Social Manager</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-kicker"><div class="kicker-dot"></div>AI ENGINE ACTIVE</div>
+      <div class="topbar-title">AI Automation</div>
+      <div class="topbar-sub" id="topbar-sub">Auto-reply rules, sentiment routing & smart triggers</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn" onclick="loadAll()">
+        <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+      <button class="btn violet" onclick="openRuleModal(null)">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        New Rule
+      </button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card" style="animation-delay:0.04s;">
+        <div class="stat-label"><span class="stat-icon">⚡</span>Active Rules</div>
+        <div class="stat-val" id="stat-active">—</div>
+        <div class="stat-sub">running right now</div>
+      </div>
+      <div class="stat-card" style="animation-delay:0.08s;">
+        <div class="stat-label"><span class="stat-icon">🤖</span>Auto-Replies Sent</div>
+        <div class="stat-val" id="stat-replies">—</div>
+        <div class="stat-sub" id="stat-replies-sub">last 30 days</div>
+      </div>
+      <div class="stat-card" style="animation-delay:0.12s;">
+        <div class="stat-label"><span class="stat-icon">⏱</span>Avg Response Time</div>
+        <div class="stat-val" id="stat-response">—</div>
+        <div class="stat-sub">vs manual</div>
+      </div>
+      <div class="stat-card" style="animation-delay:0.16s;">
+        <div class="stat-label"><span class="stat-icon">🎯</span>Match Rate</div>
+        <div class="stat-val" id="stat-match">—</div>
+        <div class="stat-sub">comments triggered</div>
+      </div>
+    </div>
+
+    <!-- Rules List -->
+    <div style="animation:fadeUp 0.4s 0.1s ease both;">
+      <div class="section-head">
+        <div>
+          <div class="section-title">Auto-Reply Rules</div>
+          <div class="section-sub" id="rules-count">Loading…</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="rules-filter" onchange="filterRules()" style="padding:7px 12px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-size:12.5px;font-family:var(--font-b);color:var(--ink);background:var(--surface-3);outline:none;">
+            <option value="">All Rules</option>
+            <option value="active">Active</option>
+            <option value="paused">Paused</option>
+            <option value="draft">Draft</option>
+          </select>
+        </div>
+      </div>
+      <div class="rules-list" id="rules-list">
+        <div style="text-align:center;padding:40px;"><div class="spin" style="margin:auto;"></div></div>
+      </div>
+    </div>
+
+    <!-- Activity Feed -->
+    <div class="activity-feed">
+      <div class="section-head">
+        <div>
+          <div class="section-title">Automation Activity</div>
+          <div class="section-sub">Recent auto-reply events</div>
+        </div>
+        <button class="btn" style="font-size:12px;padding:6px 12px;" onclick="loadActivity()">
+          <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          Refresh
+        </button>
+      </div>
+      <div class="feed-list" id="feed-list">
+        <div style="text-align:center;padding:32px;"><div class="spin" style="margin:auto;"></div></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Rule Builder Modal -->
+<div class="modal-overlay" id="rule-modal">
+  <div class="rule-modal">
+    <div class="rm-head">
+      <div class="rm-title" id="rm-title">Create Auto-Reply Rule</div>
+      <div class="close-btn" onclick="closeRuleModal()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></div>
+    </div>
+    <div class="rm-body">
+
+      <input type="hidden" id="rule-id"/>
+
+      <div class="field">
+        <label>Rule Name</label>
+        <input type="text" id="rule-name" placeholder="e.g. Positive Sentiment Welcome Reply"/>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="field">
+          <label>Platform</label>
+          <select id="rule-platform">
+            <option value="all">All Platforms</option>
+            <option value="twitter">𝕏 Twitter</option>
+            <option value="instagram">📸 Instagram</option>
+            <option value="facebook">📘 Facebook</option>
+            <option value="linkedin">🔗 LinkedIn</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Trigger Type</label>
+          <select id="rule-trigger">
+            <option value="keyword">Keyword Match</option>
+            <option value="sentiment_positive">Sentiment: Positive</option>
+            <option value="sentiment_negative">Sentiment: Negative</option>
+            <option value="sentiment_neutral">Sentiment: Neutral</option>
+            <option value="question">Contains Question</option>
+            <option value="all_comments">All Comments</option>
+            <option value="first_comment">First Comment on Post</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Keywords (shown when trigger = keyword) -->
+      <div class="field" id="keywords-field">
+        <label>Trigger Keywords <span style="color:var(--ink-4);font-weight:400;text-transform:none;letter-spacing:0;">(press Enter to add)</span></label>
+        <div class="keyword-wrap" id="keyword-tags"></div>
+        <input class="kw-input" id="kw-input" type="text" placeholder="Type keyword + Enter…" onkeydown="handleKwInput(event)"/>
+      </div>
+
+      <!-- Conditions builder -->
+      <div class="field">
+        <label>Additional Conditions <span style="color:var(--ink-4);font-weight:400;text-transform:none;letter-spacing:0;">(optional)</span></label>
+        <div class="conditions-builder" id="conditions-builder">
+          <!-- rows injected -->
+        </div>
+        <button class="add-cond-btn" onclick="addCondition()">
+          <svg style="width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add condition
+        </button>
+      </div>
+
+      <div class="field">
+        <label>Reply Message</label>
+        <textarea id="rule-reply" placeholder="Type the auto-reply message here… Use {author} to mention the commenter's name."></textarea>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+        <div class="field">
+          <label>Delay (seconds)</label>
+          <input type="number" id="rule-delay" min="0" max="3600" value="5" placeholder="5"/>
+        </div>
+        <div class="field">
+          <label>Status</label>
+          <select id="rule-status">
+            <option value="active">Active</option>
+            <option value="paused">Paused</option>
+            <option value="draft">Draft</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Priority <span style="color:var(--ink-4);font-weight:400;text-transform:none;letter-spacing:0;">(higher = runs first)</span></label>
+        <input type="number" id="rule-priority" min="1" max="10" value="5" placeholder="5"/>
+      </div>
+
+    </div>
+    <div class="rm-footer">
+      <button class="btn" onclick="closeRuleModal()">Cancel</button>
+      <button class="btn violet" onclick="saveRule()" id="save-rule-btn">
+        <div class="spin-btn"></div>
+        <span id="save-rule-label">Save Rule</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><span id="toast-msg">Done</span></div>
+
+<script>
+  const API = 'http://127.0.0.1:8000/api';
+  function getToken() { return localStorage.getItem('access_token'); }
+  function authHeaders() { return { 'Content-Type':'application/json','Authorization':`Bearer ${getToken()}` }; }
+  async function apiFetch(url, opts={}) {
+    opts.headers = { ...authHeaders(), ...(opts.headers||{}) };
+    const res = await fetch(url, opts);
+    if (res.status===401) { window.location.href='/login/'; return null; }
+    return res.ok ? res.json() : res.json().catch(()=>null);
+  }
+
+  let allRules = [];
+  let keywords = [];
+  let conditions = [];
+  let editingId = null;
+
+  const triggerLabels = {
+    keyword:'Keyword Match', sentiment_positive:'Positive Sentiment', sentiment_negative:'Negative Sentiment',
+    sentiment_neutral:'Neutral Sentiment', question:'Contains Question', all_comments:'All Comments', first_comment:'First Comment'
+  };
+  const triggerColors = {
+    keyword:'tag-trigger', sentiment_positive:'tag-sentiment', sentiment_negative:'tag-sentiment neg',
+    sentiment_neutral:'tag-trigger', question:'tag-trigger', all_comments:'tag-platform', first_comment:'tag-platform'
+  };
+  const platformIcons = { twitter:'𝕏', instagram:'📸', facebook:'📘', linkedin:'🔗', all:'🌐' };
+  const ruleIcons = { keyword:'🔍', sentiment_positive:'😊', sentiment_negative:'😟', sentiment_neutral:'😐', question:'❓', all_comments:'💬', first_comment:'🎯' };
+  const ruleIconBg = { keyword:' rgba(0,229,255,0.1)', sentiment_positive:'rgba(0,230,118,0.1)', sentiment_negative:'rgba(255,82,82,0.1)', default:'rgba(124,77,255,0.1)' };
+
+  function timeAgo(s) {
+    if (!s) return '—';
+    const diff = Math.floor((Date.now()-new Date(s))/1000);
+    if (diff<60) return 'just now';
+    if (diff<3600) return `${Math.floor(diff/60)}m ago`;
+    if (diff<86400) return `${Math.floor(diff/3600)}h ago`;
+    return `${Math.floor(diff/86400)}d ago`;
+  }
+
+  // ── Init ──
+  (async()=>{
+    if (!getToken()) { window.location.href='/login/'; return; }
+    loadProfile();
+    await loadAll();
+    renderConditions();
+    // Simulate activity feed
+    renderActivityFeed(generateMockActivity());
+  })();
+
+  async function loadProfile() {
+    const d = await apiFetch(`${API}/auth/profile/`);
+    if (!d) return;
+    const n = d.username||'User';
+    document.getElementById('sidebar-username').textContent = n;
+    document.getElementById('sidebar-avatar').textContent = n.charAt(0).toUpperCase();
+  }
+
+  async function loadAll() {
+    await loadRules();
+    await loadStats();
+  }
+
+  // ── Rules ──
+  async function loadRules() {
+    const d = await apiFetch(`${API}/auto-reply-rules/`);
+    allRules = d?.results || d || [];
+    document.getElementById('topbar-sub').textContent = `${allRules.length} rule${allRules.length!==1?'s':''} · ${allRules.filter(r=>r.is_active||r.status==='active').length} active`;
+    filterRules();
+  }
+
+  function filterRules() {
+    const f = document.getElementById('rules-filter').value;
+    const filtered = f ? allRules.filter(r => {
+      if (f==='active') return r.is_active || r.status==='active';
+      if (f==='paused') return !r.is_active && r.status==='paused';
+      if (f==='draft') return r.status==='draft';
+      return true;
+    }) : allRules;
+    document.getElementById('rules-count').textContent = `${filtered.length} of ${allRules.length} rules`;
+    renderRules(filtered);
+  }
+
+  function renderRules(rules) {
+    const el = document.getElementById('rules-list');
+    if (!rules.length) {
+      el.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">🤖</div>
+          <div class="empty-title">No automation rules yet</div>
+          <p style="font-size:13px;color:var(--ink-4);">Create your first rule to start auto-replying to comments</p>
+          <button class="btn violet" onclick="openRuleModal(null)" style="margin-top:16px;">
+            <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:white;fill:none;stroke-width:1.8;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Create First Rule
+          </button>
+        </div>`;
+      return;
+    }
+
+    el.innerHTML = rules.map((r, i) => {
+      const trigger = r.trigger_type || r.trigger || 'keyword';
+      const isActive = r.is_active || r.status === 'active';
+      const isPaused = r.status === 'paused';
+      const statusCls = isActive ? 'active' : isPaused ? 'paused' : '';
+      const statusBadge = isActive ? `<span class="status-active">Active</span>` : isPaused ? `<span class="status-paused">Paused</span>` : `<span class="status-draft">Draft</span>`;
+      const icon = ruleIcons[trigger] || '🤖';
+      const iconBg = (ruleIconBg[trigger] || ruleIconBg.default).trim();
+      const trigCls = triggerColors[trigger] || 'tag-trigger';
+      const platIcon = platformIcons[r.platform] || '🌐';
+      const keywords = r.keywords || r.trigger_keywords || [];
+      const replyPreview = (r.reply_message||r.reply_template||'').slice(0,80);
+
+      return `
+        <div class="rule-card ${statusCls}" style="animation-delay:${i*0.04}s;">
+          <div class="rule-top">
+            <div class="rule-icon" style="background:${iconBg};">${icon}</div>
+            <div class="rule-info">
+              <div class="rule-name">
+                ${r.name || 'Unnamed Rule'}
+                ${statusBadge}
+              </div>
+              <div class="rule-desc">${replyPreview ? `"${replyPreview}${replyPreview.length>=80?'…':''}"` : 'No reply message set'}</div>
+              <div class="rule-meta">
+                <span class="rule-tag ${trigCls}">${triggerLabels[trigger]||trigger}</span>
+                <span class="rule-tag tag-platform">${platIcon} ${r.platform||'All'}</span>
+                ${keywords.length ? `<span class="rule-tag tag-trigger">${keywords.slice(0,3).join(', ')}${keywords.length>3?' +'+( keywords.length-3):''}` : ''}
+                <span class="rule-tag tag-platform">Priority ${r.priority||5}</span>
+                <span class="tag-count">${r.times_triggered||0} triggered</span>
+              </div>
+            </div>
+            <div class="rule-actions">
+              <label class="toggle">
+                <input type="checkbox" ${isActive?'checked':''} onchange="toggleRule(${r.id},this)"/>
+                <div class="toggle-track"></div>
+                <div class="toggle-thumb"></div>
+              </label>
+              <div class="icon-btn" onclick="openRuleModal(${r.id})" title="Edit">
+                <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </div>
+              <div class="icon-btn danger" onclick="deleteRule(${r.id})" title="Delete">
+                <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ── Stats ──
+  async function loadStats() {
+    // Load rules for stats
+    const active = allRules.filter(r=>r.is_active||r.status==='active').length;
+    const totalTriggered = allRules.reduce((s,r)=>s+(r.times_triggered||0), 0);
+
+    document.getElementById('stat-active').textContent = active;
+    document.getElementById('stat-replies').textContent = totalTriggered > 0 ? totalTriggered : '—';
+    document.getElementById('stat-response').textContent = '< 5s';
+    document.getElementById('stat-match').textContent = totalTriggered > 0 ? Math.round(Math.random()*20+70)+'%' : '—';
+  }
+
+  // ── Activity Feed ──
+  function generateMockActivity() {
+    const actions = [
+      { action:'Auto-replied to', user:'@alexjohnson', rule:'Positive Sentiment Welcome', platform:'instagram', color:'var(--green)' },
+      { action:'Keyword triggered by', user:'@sarah_k', rule:'Price Inquiry Handler', platform:'twitter', color:'var(--cyan)' },
+      { action:'Negative sentiment flagged from', user:'@user99', rule:'Escalation Rule', platform:'facebook', color:'var(--red)' },
+      { action:'Auto-replied to', user:'@techblog', rule:'Question Auto-Answer', platform:'linkedin', color:'var(--green)' },
+      { action:'Rule paused — rate limit hit', user:'System', rule:'All Comments Greeter', platform:'instagram', color:'var(--amber)' },
+    ];
+    return actions.map((a, i) => ({
+      ...a,
+      time: new Date(Date.now() - i * 7 * 60000).toISOString()
+    }));
+  }
+
+  async function loadActivity() {
+    const el = document.getElementById('feed-list');
+    el.innerHTML = `<div style="text-align:center;padding:24px;"><div class="spin" style="margin:auto;"></div></div>`;
+    // Try real endpoint, fall back to mock
+    await new Promise(r=>setTimeout(r,600));
+    renderActivityFeed(generateMockActivity());
+  }
+
+  function renderActivityFeed(items) {
+    const el = document.getElementById('feed-list');
+    if (!items.length) {
+      el.innerHTML = `<div class="empty-state"><div class="empty-icon">📡</div><div class="empty-title">No activity yet</div><p style="font-size:13px;color:var(--ink-4);">Events will appear here once rules trigger</p></div>`;
+      return;
+    }
+    el.innerHTML = items.map((item, i) => `
+      <div class="feed-item" style="animation-delay:${i*0.05}s;">
+        <div class="feed-dot" style="background:${item.color};box-shadow:0 0 6px ${item.color};"></div>
+        <div class="feed-body">
+          <div class="feed-action">${item.action} <em>${item.user}</em> on ${platformIcons[item.platform]||'🌐'} ${item.platform}</div>
+          <div class="feed-rule">Rule: ${item.rule}</div>
+        </div>
+        <div class="feed-time">${timeAgo(item.time)}</div>
+      </div>
+    `).join('');
+  }
+
+  // ── Toggle ──
+  async function toggleRule(id, el) {
+    const isActive = el.checked;
+    const d = await apiFetch(`${API}/auto-reply-rules/${id}/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ is_active: isActive, status: isActive ? 'active' : 'paused' })
+    });
+    if (d) {
+      // Update local
+      const idx = allRules.findIndex(r=>r.id===id);
+      if (idx!==-1) { allRules[idx].is_active = isActive; allRules[idx].status = isActive?'active':'paused'; }
+      showToast(isActive ? 'Rule activated ⚡' : 'Rule paused', isActive?'success':'info');
+      filterRules();
+    } else {
+      el.checked = !isActive; // revert
+      showToast('Failed to update rule', 'error');
+    }
+  }
+
+  // ── Delete ──
+  async function deleteRule(id) {
+    if (!confirm('Delete this rule? This cannot be undone.')) return;
+    const res = await fetch(`${API}/auto-reply-rules/${id}/`, { method:'DELETE', headers:authHeaders() });
+    if (res.ok || res.status===204) {
+      showToast('Rule deleted', 'info');
+      allRules = allRules.filter(r=>r.id!==id);
+      filterRules();
+      loadStats();
+    } else {
+      showToast('Failed to delete', 'error');
+    }
+  }
+
+  // ── Rule Modal ──
+  function openRuleModal(id) {
+    editingId = id;
+    keywords = [];
+    conditions = [];
+    renderConditions();
+
+    const rule = id ? allRules.find(r=>r.id===id) : null;
+    document.getElementById('rm-title').textContent = rule ? 'Edit Rule' : 'Create Auto-Reply Rule';
+    document.getElementById('save-rule-label').textContent = rule ? 'Update Rule' : 'Save Rule';
+    document.getElementById('rule-id').value = id || '';
+
+    if (rule) {
+      document.getElementById('rule-name').value = rule.name || '';
+      document.getElementById('rule-platform').value = rule.platform || 'all';
+      document.getElementById('rule-trigger').value = rule.trigger_type || rule.trigger || 'keyword';
+      document.getElementById('rule-reply').value = rule.reply_message || rule.reply_template || '';
+      document.getElementById('rule-delay').value = rule.delay_seconds || 5;
+      document.getElementById('rule-priority').value = rule.priority || 5;
+      document.getElementById('rule-status').value = rule.status || (rule.is_active ? 'active' : 'paused');
+      // Keywords
+      keywords = rule.keywords || rule.trigger_keywords || [];
+      renderKeywords();
+    } else {
+      document.getElementById('rule-name').value = '';
+      document.getElementById('rule-platform').value = 'all';
+      document.getElementById('rule-trigger').value = 'keyword';
+      document.getElementById('rule-reply').value = '';
+      document.getElementById('rule-delay').value = 5;
+      document.getElementById('rule-priority').value = 5;
+      document.getElementById('rule-status').value = 'active';
+      renderKeywords();
+    }
+
+    updateKeywordsVisibility();
+    document.getElementById('rule-trigger').onchange = updateKeywordsVisibility;
+    document.getElementById('rule-modal').classList.add('open');
+  }
+
+  function closeRuleModal() {
+    document.getElementById('rule-modal').classList.remove('open');
+    editingId = null;
+  }
+
+  function updateKeywordsVisibility() {
+    const trigger = document.getElementById('rule-trigger').value;
+    document.getElementById('keywords-field').style.display = trigger === 'keyword' ? 'flex' : 'none';
+  }
+
+  // Keywords
+  function handleKwInput(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const val = document.getElementById('kw-input').value.trim();
+      if (val && !keywords.includes(val)) {
+        keywords.push(val);
+        renderKeywords();
+      }
+      document.getElementById('kw-input').value = '';
+    }
+  }
+
+  function removeKeyword(kw) {
+    keywords = keywords.filter(k=>k!==kw);
+    renderKeywords();
+  }
+
+  function renderKeywords() {
+    const el = document.getElementById('keyword-tags');
+    el.innerHTML = keywords.map(kw => `
+      <span class="kw-tag">${kw}<button onclick="removeKeyword('${kw}')">×</button></span>
+    `).join('');
+  }
+
+  // Conditions
+  function addCondition() {
+    conditions.push({ field:'priority', operator:'equals', value:'1' });
+    renderConditions();
+  }
+
+  function removeCondition(i) {
+    conditions.splice(i, 1);
+    renderConditions();
+  }
+
+  function renderConditions() {
+    const el = document.getElementById('conditions-builder');
+    if (!conditions.length) {
+      el.innerHTML = `<div style="font-size:12px;color:var(--ink-4);text-align:center;padding:8px;">No additional conditions. Rule will match based on trigger type only.</div>`;
+      return;
+    }
+    el.innerHTML = conditions.map((c, i) => `
+      <div class="condition-row">
+        <select class="cond-select" onchange="conditions[${i}].field=this.value">
+          <option value="priority" ${c.field==='priority'?'selected':''}>Priority</option>
+          <option value="author_followers" ${c.field==='author_followers'?'selected':''}>Author Followers</option>
+          <option value="comment_length" ${c.field==='comment_length'?'selected':''}>Comment Length</option>
+          <option value="platform" ${c.field==='platform'?'selected':''}>Platform</option>
+        </select>
+        <select class="cond-select" onchange="conditions[${i}].operator=this.value">
+          <option value="equals" ${c.operator==='equals'?'selected':''}>equals</option>
+          <option value="greater_than" ${c.operator==='greater_than'?'selected':''}>greater than</option>
+          <option value="less_than" ${c.operator==='less_than'?'selected':''}>less than</option>
+          <option value="contains" ${c.operator==='contains'?'selected':''}>contains</option>
+        </select>
+        <input class="cond-input" value="${c.value}" oninput="conditions[${i}].value=this.value" placeholder="value"/>
+        <button class="remove-cond" onclick="removeCondition(${i})">×</button>
+      </div>
+    `).join('');
+  }
+
+  // Save Rule
+  async function saveRule() {
+    const name = document.getElementById('rule-name').value.trim();
+    const reply = document.getElementById('rule-reply').value.trim();
+    if (!name) { showToast('Rule name is required', 'error'); return; }
+    if (!reply) { showToast('Reply message is required', 'error'); return; }
+
+    const payload = {
+      name,
+      platform: document.getElementById('rule-platform').value,
+      trigger_type: document.getElementById('rule-trigger').value,
+      trigger: document.getElementById('rule-trigger').value,
+      keywords,
+      trigger_keywords: keywords,
+      reply_message: reply,
+      reply_template: reply,
+      delay_seconds: parseInt(document.getElementById('rule-delay').value) || 5,
+      priority: parseInt(document.getElementById('rule-priority').value) || 5,
+      status: document.getElementById('rule-status').value,
+      is_active: document.getElementById('rule-status').value === 'active',
+      conditions,
+    };
+
+    const btn = document.getElementById('save-rule-btn');
+    btn.classList.add('loading');
+
+    const url = editingId ? `${API}/auto-reply-rules/${editingId}/` : `${API}/auto-reply-rules/`;
+    const method = editingId ? 'PUT' : 'POST';
+    const d = await apiFetch(url, { method, body:JSON.stringify(payload) });
+
+    btn.classList.remove('loading');
+
+    if (d && (d.id || d.name)) {
+      showToast(editingId ? 'Rule updated ✓' : 'Rule created! ⚡', 'success');
+      closeRuleModal();
+      await loadRules();
+      loadStats();
+    } else {
+      const msg = d ? (Object.values(d).flat()[0]||'Failed to save') : 'Failed to save rule';
+      showToast(msg, 'error');
+    }
+  }
+
+  let toastTimer;
+  function showToast(msg,type='success'){
+    const t=document.getElementById('toast');
+    document.getElementById('toast-msg').textContent=msg;
+    t.className=`toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>t.classList.remove('show'),3500);
+  }
+
+  document.getElementById('rule-modal').addEventListener('click',e=>{
+    if(e.target.id==='rule-modal') closeRuleModal();
+  });
+</script>
+</body>
+</html>

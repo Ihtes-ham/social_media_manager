@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SocialSync — Unified Inbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #111110;
+      --ink-2: #3d3d3a;
+      --ink-3: #7a7a76;
+      --ink-4: #b0b0ab;
+      --surface: #ffffff;
+      --surface-2: #f6f5f2;
+      --surface-3: #eeecea;
+      --border: #e4e2de;
+      --border-2: #d4d2cd;
+      --accent: #2563eb;
+      --accent-soft: #eff4ff;
+      --green: #16a34a;
+      --green-soft: #f0fdf4;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+      --c-tw: #1da1f2; --c-ig: #e1306c; --c-fb: #1877f2; --c-li: #0a66c2;
+      --shadow-xs: 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-sm: 0 2px 8px rgba(0,0,0,0.07);
+      --shadow-md: 0 4px 16px rgba(0,0,0,0.09);
+      --shadow-lg: 0 16px 40px rgba(0,0,0,0.12);
+      --r: 12px; --r-sm: 8px; --r-xs: 6px; --r-full: 9999px;
+      --sidebar-w: 240px;
+      --font-d: 'Instrument Serif', Georgia, serif;
+      --font-b: 'DM Sans', sans-serif;
+    }
+
+    html, body { height: 100%; font-family: var(--font-b); background: var(--surface-2); color: var(--ink); -webkit-font-smoothing: antialiased; overflow: hidden; }
+
+    /* ═══ SIDEBAR ═══ */
+    .sidebar { position: fixed; left:0; top:0; bottom:0; width:var(--sidebar-w); background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; z-index:100; }
+    .sidebar-brand { padding:24px 20px 20px; display:flex; align-items:center; gap:10px; border-bottom:1px solid var(--border); }
+    .brand-icon { width:32px; height:32px; background:var(--ink); border-radius:9px; display:flex; align-items:center; justify-content:center; }
+    .brand-icon svg { width:17px; height:17px; fill:white; }
+    .brand-name { font-family:var(--font-d); font-size:18px; letter-spacing:-0.3px; }
+    .sidebar-nav { flex:1; padding:12px 10px; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
+    .nav-section-label { font-size:10.5px; font-weight:600; color:var(--ink-4); letter-spacing:0.8px; text-transform:uppercase; padding:12px 10px 6px; }
+    .nav-item { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); font-size:13.5px; font-weight:500; color:var(--ink-3); cursor:pointer; transition:all 0.15s; text-decoration:none; border:none; background:none; font-family:var(--font-b); width:100%; text-align:left; }
+    .nav-item svg { width:16px; height:16px; flex-shrink:0; stroke:currentColor; fill:none; stroke-width:1.7; }
+    .nav-item:hover { background:var(--surface-2); color:var(--ink); }
+    .nav-item.active { background:var(--accent-soft); color:var(--accent); }
+    .nav-item.active svg { stroke:var(--accent); }
+    .nav-badge { margin-left:auto; background:var(--red); color:white; font-size:10px; font-weight:600; padding:1px 6px; border-radius:var(--r-full); min-width:18px; text-align:center; }
+    .sidebar-footer { padding:16px 10px; border-top:1px solid var(--border); }
+    .user-card { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--r-sm); cursor:pointer; }
+    .user-avatar { width:32px; height:32px; background:linear-gradient(135deg,#667eea,#764ba2); border-radius:50%; display:flex; align-items:center; justify-content:center; color:white; font-size:13px; font-weight:600; flex-shrink:0; }
+    .user-name { font-size:13px; font-weight:600; color:var(--ink); }
+    .user-role { font-size:11px; color:var(--ink-4); }
+
+    /* ═══ MAIN LAYOUT ═══ */
+    .main { margin-left:var(--sidebar-w); height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+
+    /* Topbar */
+    .topbar { background:var(--surface); border-bottom:1px solid var(--border); padding:14px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-shrink:0; animation:fadeDown 0.4s ease both; }
+    @keyframes fadeDown { from{transform:translateY(-8px);opacity:0} to{transform:translateY(0);opacity:1} }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes slideRight { from{opacity:0;transform:translateX(16px)} to{opacity:1;transform:translateX(0)} }
+
+    .topbar-left { display:flex; flex-direction:column; gap:1px; }
+    .topbar-title { font-family:var(--font-d); font-size:20px; letter-spacing:-0.3px; }
+    .topbar-sub { font-size:12px; color:var(--ink-4); }
+    .topbar-right { display:flex; align-items:center; gap:8px; }
+
+    .btn { display:inline-flex; align-items:center; gap:6px; padding:7px 13px; border-radius:var(--r-sm); font-size:13px; font-weight:500; font-family:var(--font-b); cursor:pointer; transition:all 0.15s; border:1.5px solid var(--border); background:var(--surface); color:var(--ink-2); }
+    .btn:hover { border-color:var(--border-2); background:var(--surface-3); }
+    .btn svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:1.8; }
+    .btn.primary { background:var(--ink); color:white; border-color:var(--ink); }
+    .btn.primary:hover { background:#1c1c1a; }
+    .btn.danger { background:var(--red); color:white; border-color:var(--red); }
+    .btn.danger:hover { background:#b91c1c; }
+    .btn.success { background:var(--green); color:white; border-color:var(--green); }
+    .btn.loading { opacity:0.7; pointer-events:none; }
+    .spinner { width:13px; height:13px; border:2px solid rgba(255,255,255,0.3); border-top-color:white; border-radius:50%; animation:spin 0.6s linear infinite; display:none; }
+    .btn.loading .spinner { display:block; }
+    @keyframes spin { to{transform:rotate(360deg)} }
+
+    /* ═══ INBOX LAYOUT ═══ */
+    .inbox-wrap { flex:1; display:grid; grid-template-columns:300px 1fr 360px; overflow:hidden; }
+
+    /* ── Left Panel: Filters ── */
+    .filter-panel { background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; animation:fadeUp 0.4s ease both; }
+
+    .filter-panel-head { padding:16px 16px 12px; border-bottom:1px solid var(--border); }
+    .search-wrap { position:relative; }
+    .search-wrap svg { position:absolute; left:10px; top:50%; transform:translateY(-50%); width:14px; height:14px; stroke:var(--ink-4); fill:none; stroke-width:1.8; pointer-events:none; }
+    .search-input { width:100%; padding:8px 12px 8px 34px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13px; font-family:var(--font-b); color:var(--ink); background:var(--surface-2); outline:none; transition:border-color 0.2s; }
+    .search-input:focus { border-color:var(--accent); background:var(--surface); box-shadow:0 0 0 3px rgba(37,99,235,0.08); }
+    .search-input::placeholder { color:var(--ink-4); }
+
+    .filter-scroll { flex:1; overflow-y:auto; padding:12px 10px; }
+
+    .filter-section { margin-bottom:20px; }
+    .filter-section-title { font-size:10.5px; font-weight:700; color:var(--ink-4); letter-spacing:0.8px; text-transform:uppercase; margin-bottom:8px; padding:0 6px; }
+
+    .filter-item { display:flex; align-items:center; justify-content:space-between; padding:7px 10px; border-radius:var(--r-xs); cursor:pointer; transition:all 0.15s; border:none; background:none; font-family:var(--font-b); width:100%; text-align:left; }
+    .filter-item:hover { background:var(--surface-2); }
+    .filter-item.active { background:var(--accent-soft); }
+    .filter-item-left { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink-2); }
+    .filter-item.active .filter-item-left { color:var(--accent); font-weight:500; }
+    .filter-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+    .filter-count { font-size:11px; font-weight:600; color:var(--ink-4); background:var(--surface-3); padding:1px 7px; border-radius:var(--r-full); }
+    .filter-item.active .filter-count { background:var(--accent); color:white; }
+
+    .plat-filter-item { display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:var(--r-xs); cursor:pointer; transition:background 0.15s; }
+    .plat-filter-item:hover { background:var(--surface-2); }
+    .plat-filter-item.active { background:var(--accent-soft); }
+    .plat-emoji { font-size:15px; }
+    .plat-filter-name { font-size:13px; color:var(--ink-2); flex:1; }
+    .plat-filter-item.active .plat-filter-name { color:var(--accent); font-weight:500; }
+
+    /* Priority chips */
+    .priority-chips { display:flex; gap:6px; flex-wrap:wrap; padding:0 4px; }
+    .priority-chip { padding:5px 10px; border-radius:var(--r-full); font-size:12px; font-weight:500; border:1.5px solid var(--border); background:var(--surface); color:var(--ink-3); cursor:pointer; transition:all 0.15s; }
+    .priority-chip:hover { border-color:var(--border-2); }
+    .priority-chip.active-high { border-color:var(--red); background:var(--red-soft); color:var(--red); }
+    .priority-chip.active-medium { border-color:var(--amber); background:var(--amber-soft); color:var(--amber); }
+    .priority-chip.active-low { border-color:var(--green); background:var(--green-soft); color:var(--green); }
+
+    /* ── Middle Panel: Comment List ── */
+    .comment-panel { display:flex; flex-direction:column; overflow:hidden; border-right:1px solid var(--border); background:var(--surface-2); }
+
+    .comment-panel-head { padding:12px 16px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-shrink:0; gap:10px; }
+
+    .results-info { font-size:12.5px; color:var(--ink-3); font-weight:500; }
+    .bulk-bar { display:flex; align-items:center; gap:8px; }
+    .checkbox-all { width:16px; height:16px; cursor:pointer; accent-color:var(--accent); }
+
+    .comment-list { flex:1; overflow-y:auto; }
+
+    .comment-item { display:flex; align-items:flex-start; gap:12px; padding:14px 16px; border-bottom:1px solid var(--border); cursor:pointer; transition:background 0.15s; position:relative; background:var(--surface); animation:fadeUp 0.35s ease both; }
+    .comment-item:hover { background:#fafaf8; }
+    .comment-item.selected { background:var(--accent-soft); border-left:3px solid var(--accent); }
+    .comment-item.active-item { background:var(--accent-soft); }
+    .comment-item.is-replied { opacity:0.65; }
+
+    .comment-checkbox { width:15px; height:15px; flex-shrink:0; margin-top:3px; accent-color:var(--accent); cursor:pointer; }
+
+    .comment-avatar { width:36px; height:36px; border-radius:50%; background:linear-gradient(135deg,#a78bfa,#7c3aed); display:flex; align-items:center; justify-content:center; color:white; font-size:14px; font-weight:600; flex-shrink:0; }
+
+    .comment-body { flex:1; min-width:0; }
+    .comment-head { display:flex; align-items:center; gap:8px; margin-bottom:4px; flex-wrap:wrap; }
+    .comment-author { font-size:13px; font-weight:600; color:var(--ink); }
+    .comment-time { font-size:11px; color:var(--ink-4); margin-left:auto; flex-shrink:0; }
+    .comment-text { font-size:13px; color:var(--ink-2); line-height:1.5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:6px; }
+    .comment-footer { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+
+    .badge { display:inline-flex; align-items:center; gap:3px; padding:2px 7px; border-radius:var(--r-full); font-size:10.5px; font-weight:600; }
+    .badge-plat-tw { background:#e8f5fe; color:var(--c-tw); }
+    .badge-plat-ig { background:#fdf0f5; color:var(--c-ig); }
+    .badge-plat-fb { background:#edf3ff; color:var(--c-fb); }
+    .badge-plat-li { background:#e8f1f8; color:var(--c-li); }
+    .badge-pos { background:var(--green-soft); color:var(--green); }
+    .badge-neg { background:var(--red-soft); color:var(--red); }
+    .badge-neu { background:var(--amber-soft); color:var(--amber); }
+    .badge-replied { background:var(--green-soft); color:var(--green); }
+    .badge-flagged { background:var(--red-soft); color:var(--red); }
+    .badge-pri-high { background:var(--red-soft); color:var(--red); }
+    .badge-pri-med { background:var(--amber-soft); color:var(--amber); }
+    .badge-pri-low { background:var(--green-soft); color:var(--green); }
+
+    .unread-dot { width:7px; height:7px; border-radius:50%; background:var(--accent); flex-shrink:0; }
+
+    /* Empty / loading state */
+    .empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:12px; color:var(--ink-4); padding:40px; text-align:center; }
+    .empty-icon { font-size:40px; }
+    .empty-title { font-size:15px; font-weight:600; color:var(--ink-3); }
+    .empty-text { font-size:13px; }
+    .spin { width:20px; height:20px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin 0.7s linear infinite; }
+
+    /* ── Right Panel: Reply Pane ── */
+    .reply-panel { background:var(--surface); display:flex; flex-direction:column; overflow:hidden; animation:slideRight 0.4s ease both; }
+
+    .reply-panel-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; height:100%; gap:16px; color:var(--ink-4); padding:40px; text-align:center; }
+    .reply-panel-empty .rpe-icon { font-size:48px; }
+    .reply-panel-empty .rpe-title { font-family:var(--font-d); font-size:18px; color:var(--ink-3); }
+    .reply-panel-empty .rpe-sub { font-size:13px; line-height:1.6; }
+
+    .reply-panel-head { padding:16px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-shrink:0; }
+    .rph-author { font-size:14px; font-weight:600; color:var(--ink); }
+    .rph-meta { font-size:12px; color:var(--ink-4); margin-top:1px; }
+    .close-btn { width:28px; height:28px; border-radius:var(--r-xs); border:1.5px solid var(--border); background:var(--surface); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:background 0.15s; flex-shrink:0; }
+    .close-btn:hover { background:var(--surface-3); }
+    .close-btn svg { width:14px; height:14px; stroke:var(--ink-3); fill:none; stroke-width:2; }
+
+    .reply-panel-body { flex:1; overflow-y:auto; padding:16px 18px; display:flex; flex-direction:column; gap:14px; }
+
+    /* Original comment display */
+    .orig-comment { background:var(--surface-2); border:1px solid var(--border); border-radius:var(--r-sm); padding:14px; }
+    .orig-comment-author { font-size:12px; font-weight:700; color:var(--ink-3); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px; display:flex; align-items:center; gap:8px; }
+    .orig-comment-text { font-size:14px; color:var(--ink-2); line-height:1.6; }
+    .orig-badges { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+
+    /* Sentiment meter */
+    .sentiment-meter { display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--surface-2); border-radius:var(--r-sm); border:1px solid var(--border); }
+    .sentiment-emoji { font-size:20px; }
+    .sentiment-info { flex:1; }
+    .sentiment-label { font-size:13px; font-weight:600; }
+    .sentiment-score-text { font-size:11px; color:var(--ink-4); }
+    .sentiment-bar-outer { height:4px; background:var(--border); border-radius:2px; margin-top:6px; }
+    .sentiment-bar-inner { height:4px; border-radius:2px; transition:width 0.5s; }
+
+    /* Reply textarea */
+    .reply-section-title { font-size:11px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.6px; }
+    .reply-textarea { width:100%; min-height:100px; padding:12px 14px; border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:13.5px; line-height:1.6; font-family:var(--font-b); color:var(--ink); background:var(--surface); resize:vertical; outline:none; transition:border-color 0.2s, box-shadow 0.2s; }
+    .reply-textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,0.08); }
+    .reply-textarea::placeholder { color:var(--ink-4); }
+    .reply-textarea:disabled { background:var(--surface-3); color:var(--ink-4); cursor:not-allowed; }
+
+    /* Saved replies */
+    .saved-replies-section { display:flex; flex-direction:column; gap:8px; }
+    .saved-reply-item { padding:10px 12px; background:var(--surface-2); border:1.5px solid var(--border); border-radius:var(--r-sm); font-size:12.5px; color:var(--ink-2); line-height:1.5; cursor:pointer; transition:all 0.15s; }
+    .saved-reply-item:hover { border-color:var(--accent); background:var(--accent-soft); color:var(--ink); }
+    .saved-reply-title { font-size:11px; font-weight:700; color:var(--ink-4); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px; }
+
+    /* Action buttons */
+    .reply-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .flag-section { display:flex; gap:8px; }
+
+    .reply-panel-foot { padding:14px 18px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:10px; flex-shrink:0; }
+    .foot-row { display:flex; gap:8px; }
+    .foot-row .btn { flex:1; justify-content:center; }
+
+    /* Toast */
+    .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(80px); padding:11px 18px; border-radius:var(--r-sm); font-size:13px; font-weight:500; display:flex; align-items:center; gap:9px; box-shadow:var(--shadow-lg); z-index:1000; opacity:0; transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1); white-space:nowrap; }
+    .toast.show { transform:translateX(-50%) translateY(0); opacity:1; }
+    .toast.success { background:var(--ink); color:white; }
+    .toast.error { background:var(--red); color:white; }
+    .toast.info { background:var(--accent); color:white; }
+    .toast svg { width:14px; height:14px; stroke:currentColor; fill:none; stroke-width:2.5; flex-shrink:0; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width:4px; } ::-webkit-scrollbar-track { background:transparent; } ::-webkit-scrollbar-thumb { background:var(--border-2); border-radius:4px; }
+
+    @media (max-width:1100px) { .inbox-wrap { grid-template-columns:260px 1fr; } .reply-panel { display:none; } }
+    @media (max-width:768px) { :root{--sidebar-w:0px;} .sidebar{display:none;} .main{margin-left:0;} .inbox-wrap{grid-template-columns:1fr;} .filter-panel{display:none;} }
+  </style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div>
+    <span class="brand-name">SocialSync</span>
+  </div>
+  <nav class="sidebar-nav">
+    <span class="nav-section-label">Main</span>
+    <a class="nav-item" href="/dashboard/"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</a>
+    <a class="nav-item" href="/create-post/"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>Create Post</a>
+    <a class="nav-item" href="/scheduler/">Scheduler</a>
+    <a class="nav-item active" href="/inbox/"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Inbox<span class="nav-badge" id="nav-badge">…</span></a>
+    <span class="nav-section-label">Insights</span>
+    <a class="nav-item" href="/analytics/"><svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Analytics</a>
+    <a class="nav-item" href="/growth/">Growth</a>
+    <a class="nav-item" href="/reports/">Reports</a>
+    <span class="nav-section-label">Manage</span>
+    <a class="nav-item" href="/team/">Team</a>
+    <a class="nav-item" href="/competitors/">Competitors</a>
+    <a class="nav-item" href="/login/" onclick="localStorage.clear()"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Logout</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar" id="sidebar-avatar">U</div>
+      <div>
+        <div class="user-name" id="sidebar-username">Loading…</div>
+        <div class="user-role">Social Manager</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">Unified Inbox</div>
+      <div class="topbar-sub" id="topbar-sub">All comments across platforms</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn" onclick="loadComments()">
+        <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        Refresh
+      </button>
+      <button class="btn primary" id="bulk-reply-btn" style="display:none;" onclick="openBulkReply()">
+        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        Bulk Reply (<span id="bulk-count">0</span>)
+      </button>
+    </div>
+  </div>
+
+  <!-- Inbox 3-col layout -->
+  <div class="inbox-wrap">
+
+    <!-- ── Filter Panel ── -->
+    <div class="filter-panel">
+      <div class="filter-panel-head">
+        <div class="search-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="search-input" type="text" placeholder="Search comments…" id="search-input" oninput="applySearch()"/>
+        </div>
+      </div>
+      <div class="filter-scroll">
+
+        <div class="filter-section">
+          <div class="filter-section-title">Status</div>
+          <button class="filter-item active" onclick="setFilter('replied','all',this)" id="f-all">
+            <div class="filter-item-left"><div class="filter-dot" style="background:var(--accent)"></div>All comments</div>
+            <span class="filter-count" id="fc-all">0</span>
+          </button>
+          <button class="filter-item" onclick="setFilter('replied','false',this)" id="f-unreplied">
+            <div class="filter-item-left"><div class="filter-dot" style="background:var(--amber)"></div>Needs reply</div>
+            <span class="filter-count" id="fc-unreplied">0</span>
+          </button>
+          <button class="filter-item" onclick="setFilter('replied','true',this)" id="f-replied">
+            <div class="filter-item-left"><div class="filter-dot" style="background:var(--green)"></div>Replied</div>
+            <span class="filter-count" id="fc-replied">0</span>
+          </button>
+          <button class="filter-item" onclick="setFilter('is_flagged','true',this)" id="f-flagged">
+            <div class="filter-item-left"><div class="filter-dot" style="background:var(--red)"></div>Flagged</div>
+            <span class="filter-count" id="fc-flagged">0</span>
+          </button>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-section-title">Sentiment</div>
+          <button class="filter-item" onclick="setFilter('sentiment','positive',this)">
+            <div class="filter-item-left"><div class="filter-dot" style="background:var(--green)"></div>😊 Positive</div>
+            <span class="filter-count" id="fc-pos">0</span>
+          </button>
+          <button class="filter-item" onclick="setFilter('sentiment','neutral',this)">
+            <div class="filter-item-left"><div class="filter-dot" style="background:var(--amber)"></div>😐 Neutral</div>
+            <span class="filter-count" id="fc-neu">0</span>
+          </button>
+          <button class="filter-item" onclick="setFilter('sentiment','negative',this)">
+            <div class="filter-item-left"><div class="filter-dot" style="background:var(--red)"></div>😟 Negative</div>
+            <span class="filter-count" id="fc-neg">0</span>
+          </button>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-section-title">Platform</div>
+          <div class="plat-filter-item active" id="pf-all" onclick="setPlatformFilter('all',this)">
+            <span class="plat-emoji">🌐</span><span class="plat-filter-name">All Platforms</span>
+          </div>
+          <div class="plat-filter-item" id="pf-twitter" onclick="setPlatformFilter('twitter',this)">
+            <span class="plat-emoji">𝕏</span><span class="plat-filter-name">Twitter</span>
+          </div>
+          <div class="plat-filter-item" id="pf-instagram" onclick="setPlatformFilter('instagram',this)">
+            <span class="plat-emoji">📸</span><span class="plat-filter-name">Instagram</span>
+          </div>
+          <div class="plat-filter-item" id="pf-facebook" onclick="setPlatformFilter('facebook',this)">
+            <span class="plat-emoji">📘</span><span class="plat-filter-name">Facebook</span>
+          </div>
+          <div class="plat-filter-item" id="pf-linkedin" onclick="setPlatformFilter('linkedin',this)">
+            <span class="plat-emoji">🔗</span><span class="plat-filter-name">LinkedIn</span>
+          </div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-section-title">Priority</div>
+          <div class="priority-chips">
+            <div class="priority-chip" onclick="setPriorityFilter(1,this)">🔴 High</div>
+            <div class="priority-chip" onclick="setPriorityFilter(2,this)">🟡 Medium</div>
+            <div class="priority-chip" onclick="setPriorityFilter(3,this)">🟢 Low</div>
+            <div class="priority-chip" onclick="setPriorityFilter(null,this)">All</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── Comment List ── -->
+    <div class="comment-panel">
+      <div class="comment-panel-head">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input type="checkbox" class="checkbox-all" id="check-all" onchange="toggleSelectAll(this)"/>
+          <span class="results-info" id="results-info">Loading…</span>
+        </div>
+        <div class="bulk-bar">
+          <button class="btn" style="font-size:12px;padding:5px 10px;" onclick="sortComments()" id="sort-btn">
+            <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="9" y2="18"/></svg>
+            Newest
+          </button>
+        </div>
+      </div>
+      <div class="comment-list" id="comment-list">
+        <div class="empty-state"><div class="spin"></div></div>
+      </div>
+    </div>
+
+    <!-- ── Reply Panel ── -->
+    <div class="reply-panel" id="reply-panel">
+      <div class="reply-panel-empty" id="reply-empty">
+        <div class="rpe-icon">💬</div>
+        <div class="rpe-title">Select a comment</div>
+        <div class="rpe-sub">Click any comment to view details and compose a reply</div>
+      </div>
+      <div id="reply-content" style="display:none;flex-direction:column;height:100%;overflow:hidden;">
+
+        <!-- Head -->
+        <div class="reply-panel-head">
+          <div>
+            <div class="rph-author" id="rp-author">—</div>
+            <div class="rph-meta" id="rp-meta">—</div>
+          </div>
+          <button class="close-btn" onclick="closeReplyPanel()"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+
+        <!-- Body -->
+        <div class="reply-panel-body" id="rp-body">
+
+          <!-- Original comment -->
+          <div class="orig-comment" id="rp-original">
+            <div class="orig-comment-author" id="rp-orig-author">
+              <span>💬 Original Comment</span>
+            </div>
+            <div class="orig-comment-text" id="rp-orig-text">—</div>
+            <div class="orig-badges" id="rp-orig-badges"></div>
+          </div>
+
+          <!-- Sentiment -->
+          <div class="sentiment-meter" id="rp-sentiment">
+            <div class="sentiment-emoji" id="rp-sent-emoji">😐</div>
+            <div class="sentiment-info">
+              <div class="sentiment-label" id="rp-sent-label">Neutral</div>
+              <div class="sentiment-score-text" id="rp-sent-score">Score: 0.00</div>
+              <div class="sentiment-bar-outer"><div class="sentiment-bar-inner" id="rp-sent-bar" style="width:50%;background:var(--amber);"></div></div>
+            </div>
+          </div>
+
+          <!-- Previous reply -->
+          <div id="rp-prev-reply" style="display:none;">
+            <div class="reply-section-title" style="margin-bottom:8px;">✅ Already Replied</div>
+            <div style="padding:12px 14px;background:var(--green-soft);border:1px solid #bbf7d0;border-radius:var(--r-sm);font-size:13px;color:var(--green);line-height:1.5;" id="rp-prev-reply-text"></div>
+          </div>
+
+          <!-- Saved replies -->
+          <div id="rp-saved-section">
+            <div class="reply-section-title" style="margin-bottom:8px;">Quick Replies</div>
+            <div class="saved-replies-section" id="rp-saved-list">
+              <div style="font-size:12px;color:var(--ink-4);">Loading saved replies…</div>
+            </div>
+          </div>
+
+          <!-- Reply textarea -->
+          <div>
+            <div class="reply-section-title" style="margin-bottom:8px;">Your Reply</div>
+            <textarea class="reply-textarea" id="reply-textarea" placeholder="Write a thoughtful reply…" rows="4"></textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px;">
+              <span style="font-size:11px;color:var(--ink-4);" id="reply-char">0 characters</span>
+              <span style="font-size:11px;color:var(--ink-4);" id="reply-status-text">—</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Footer -->
+        <div class="reply-panel-foot">
+          <div class="foot-row">
+            <button class="btn danger" onclick="flagCurrent()" id="flag-btn">
+              <svg viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+              Flag
+            </button>
+            <button class="btn" onclick="copyCommentText()">
+              <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              Copy
+            </button>
+          </div>
+          <button class="btn success" onclick="sendReply()" id="send-reply-btn" style="width:100%;justify-content:center;">
+            <div class="spinner"></div>
+            <span>Send Reply</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Bulk Reply Modal -->
+<div id="bulk-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:500;align-items:center;justify-content:center;">
+  <div style="background:var(--surface);border-radius:var(--r);padding:28px;width:480px;max-width:90vw;box-shadow:var(--shadow-lg);animation:fadeUp 0.3s ease both;">
+    <div style="font-family:var(--font-d);font-size:20px;margin-bottom:6px;">Bulk Reply</div>
+    <div style="font-size:13px;color:var(--ink-4);margin-bottom:18px;">Reply to <strong id="bulk-modal-count">0</strong> selected comments at once</div>
+    <textarea id="bulk-textarea" style="width:100%;min-height:100px;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--r-sm);font-size:13.5px;font-family:var(--font-b);color:var(--ink);resize:vertical;outline:none;" placeholder="Write your reply…"></textarea>
+    <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end;">
+      <button class="btn" onclick="closeBulkModal()">Cancel</button>
+      <button class="btn primary" onclick="sendBulkReply()" id="bulk-send-btn">
+        <div class="spinner"></div>
+        <span>Send to All</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+  <span id="toast-msg">Done!</span>
+</div>
+
+<script>
+  const API = 'http://127.0.0.1:8000/api';
+  function getToken() { return localStorage.getItem('access_token'); }
+  function authHeaders() { return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` }; }
+
+  async function apiFetch(url, opts = {}) {
+    opts.headers = { ...authHeaders(), ...(opts.headers || {}) };
+    const res = await fetch(url, opts);
+    if (res.status === 401) { window.location.href = '/login/'; return null; }
+    return res.ok ? res.json() : res.json().catch(() => null);
+  }
+
+  // ── State ──
+  let allComments = [];
+  let filteredComments = [];
+  let selectedIds = new Set();
+  let activeComment = null;
+  let savedReplies = [];
+  let filters = { replied: 'all', sentiment: '', platform: 'all', priority: null, search: '' };
+  let sortAsc = false;
+
+  const platBadgeClass = { twitter:'badge-plat-tw', instagram:'badge-plat-ig', facebook:'badge-plat-fb', linkedin:'badge-plat-li' };
+  const platIcons = { twitter:'𝕏', instagram:'📸', facebook:'📘', linkedin:'🔗' };
+  const sentEmoji = { positive:'😊', neutral:'😐', negative:'😟' };
+  const sentColor = { positive:'var(--green)', neutral:'var(--amber)', negative:'var(--red)' };
+
+  // ── Init ──
+  (async function init() {
+    if (!getToken()) { window.location.href = '/login/'; return; }
+    loadProfile();
+    await loadComments();
+    loadSavedReplies();
+  })();
+
+  async function loadProfile() {
+    const d = await apiFetch(`${API}/auth/profile/`);
+    if (!d) return;
+    const n = d.username || 'User';
+    document.getElementById('sidebar-username').textContent = n;
+    document.getElementById('sidebar-avatar').textContent = n.charAt(0).toUpperCase();
+  }
+
+  // ── Load Comments ──
+  async function loadComments() {
+    document.getElementById('comment-list').innerHTML = `<div class="empty-state"><div class="spin"></div></div>`;
+
+    const params = buildParams();
+    const d = await apiFetch(`${API}/inbox/${params}`);
+    allComments = d?.results || d || [];
+
+    updateCounts();
+    applyFiltersLocally();
+  }
+
+  function buildParams() {
+    const p = new URLSearchParams();
+    if (filters.replied !== 'all') p.set('is_replied', filters.replied);
+    if (filters.sentiment) p.set('sentiment', filters.sentiment);
+    if (filters.platform !== 'all') p.set('platform', filters.platform);
+    if (filters.priority) p.set('priority', filters.priority);
+    return p.toString() ? '?' + p.toString() : '';
+  }
+
+  // ── Filters ──
+  function setFilter(key, val, btn) {
+    filters[key] = val;
+    document.querySelectorAll('.filter-item').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyFiltersLocally();
+  }
+
+  function setPlatformFilter(plat, el) {
+    filters.platform = plat;
+    document.querySelectorAll('.plat-filter-item').forEach(e => e.classList.remove('active'));
+    el.classList.add('active');
+    loadComments();
+  }
+
+  function setPriorityFilter(val, el) {
+    filters.priority = val;
+    document.querySelectorAll('.priority-chip').forEach(c => c.className = 'priority-chip');
+    if (val === 1) el.classList.add('active-high');
+    else if (val === 2) el.classList.add('active-medium');
+    else if (val === 3) el.classList.add('active-low');
+    applyFiltersLocally();
+  }
+
+  function applySearch() {
+    filters.search = document.getElementById('search-input').value.toLowerCase();
+    applyFiltersLocally();
+  }
+
+  function applyFiltersLocally() {
+    let list = [...allComments];
+
+    if (filters.replied === 'true') list = list.filter(c => c.is_replied);
+    else if (filters.replied === 'false') list = list.filter(c => !c.is_replied);
+    if (filters.replied === 'true' && filters.is_flagged === 'true') list = list.filter(c => c.is_flagged);
+    if (filters.sentiment) list = list.filter(c => c.sentiment === filters.sentiment);
+    if (filters.priority) list = list.filter(c => c.priority === filters.priority);
+    if (filters.search) list = list.filter(c =>
+      c.content?.toLowerCase().includes(filters.search) ||
+      c.author_name?.toLowerCase().includes(filters.search)
+    );
+
+    if (sortAsc) list.reverse();
+    filteredComments = list;
+    renderComments();
+    updateResultsInfo();
+  }
+
+  function updateCounts() {
+    document.getElementById('fc-all').textContent = allComments.length;
+    document.getElementById('fc-unreplied').textContent = allComments.filter(c => !c.is_replied).length;
+    document.getElementById('fc-replied').textContent = allComments.filter(c => c.is_replied).length;
+    document.getElementById('fc-flagged').textContent = allComments.filter(c => c.is_flagged).length;
+    document.getElementById('fc-pos').textContent = allComments.filter(c => c.sentiment === 'positive').length;
+    document.getElementById('fc-neu').textContent = allComments.filter(c => c.sentiment === 'neutral').length;
+    document.getElementById('fc-neg').textContent = allComments.filter(c => c.sentiment === 'negative').length;
+
+    const unread = allComments.filter(c => !c.is_replied).length;
+    const badge = document.getElementById('nav-badge');
+    badge.textContent = unread > 99 ? '99+' : unread;
+    document.getElementById('topbar-sub').textContent = `${allComments.length} comments · ${unread} need reply`;
+  }
+
+  function updateResultsInfo() {
+    document.getElementById('results-info').textContent = `${filteredComments.length} comment${filteredComments.length !== 1 ? 's' : ''}`;
+  }
+
+  // ── Render Comments ──
+  function renderComments() {
+    const el = document.getElementById('comment-list');
+
+    if (!filteredComments.length) {
+      el.innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">No comments found</div><div class="empty-text">Try changing your filters or connect a social account</div></div>`;
+      return;
+    }
+
+    el.innerHTML = filteredComments.map((c, i) => {
+      const platClass = platBadgeClass[c.platform] || '';
+      const platIcon = platIcons[c.platform] || '🌐';
+      const sentClass = c.sentiment === 'positive' ? 'badge-pos' : c.sentiment === 'negative' ? 'badge-neg' : c.sentiment ? 'badge-neu' : '';
+      const priClass = c.priority === 1 ? 'badge-pri-high' : c.priority === 2 ? 'badge-pri-med' : 'badge-pri-low';
+      const priLabel = c.priority === 1 ? '🔴 High' : c.priority === 2 ? '🟡 Med' : '🟢 Low';
+      const initials = (c.author_name || 'U').charAt(0).toUpperCase();
+      const timeAgo = fmtTime(c.created_at);
+      const avatarColors = ['#7c3aed','#2563eb','#16a34a','#d97706','#dc2626','#0a66c2'];
+      const avatarColor = avatarColors[(c.author_name || '').charCodeAt(0) % avatarColors.length];
+
+      return `
+        <div class="comment-item ${c.is_replied ? 'is-replied' : ''}" id="ci-${c.id}" onclick="openComment(${c.id})" style="animation-delay:${i*0.03}s;">
+          <input type="checkbox" class="comment-checkbox" ${selectedIds.has(c.id) ? 'checked' : ''} onclick="toggleSelect(event,${c.id})" />
+          <div class="comment-avatar" style="background:${avatarColor};">${initials}</div>
+          <div class="comment-body">
+            <div class="comment-head">
+              <span class="comment-author">${c.author_name || 'Unknown'}</span>
+              ${!c.is_replied ? `<div class="unread-dot"></div>` : ''}
+              <span class="comment-time">${timeAgo}</span>
+            </div>
+            <div class="comment-text">${c.content || ''}</div>
+            <div class="comment-footer">
+              <span class="badge ${platClass}">${platIcon} ${c.platform}</span>
+              ${c.sentiment ? `<span class="badge ${sentClass}">${sentEmoji[c.sentiment] || ''} ${c.sentiment}</span>` : ''}
+              <span class="badge ${priClass}">${priLabel}</span>
+              ${c.is_replied ? `<span class="badge badge-replied">✓ Replied</span>` : ''}
+              ${c.is_flagged ? `<span class="badge badge-flagged">⚑ Flagged</span>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ── Open comment in reply panel ──
+  function openComment(id) {
+    const c = allComments.find(x => x.id === id);
+    if (!c) return;
+    activeComment = c;
+
+    // Highlight
+    document.querySelectorAll('.comment-item').forEach(el => el.classList.remove('active-item'));
+    document.getElementById(`ci-${id}`)?.classList.add('active-item');
+
+    // Show panel
+    document.getElementById('reply-empty').style.display = 'none';
+    const content = document.getElementById('reply-content');
+    content.style.display = 'flex';
+
+    // Fill data
+    document.getElementById('rp-author').textContent = c.author_name || 'Unknown';
+    document.getElementById('rp-meta').textContent = `${c.platform} · ${fmtTime(c.created_at)} · Priority: ${c.priority === 1 ? 'High' : c.priority === 2 ? 'Medium' : 'Low'}`;
+    document.getElementById('rp-orig-text').textContent = c.content || '(No content)';
+
+    // Badges
+    const platIcon = platIcons[c.platform] || '🌐';
+    document.getElementById('rp-orig-badges').innerHTML = `
+      <span class="badge ${platBadgeClass[c.platform] || ''}">${platIcon} ${c.platform}</span>
+      ${c.sentiment ? `<span class="badge ${c.sentiment === 'positive' ? 'badge-pos' : c.sentiment === 'negative' ? 'badge-neg' : 'badge-neu'}">${sentEmoji[c.sentiment]} ${c.sentiment}</span>` : ''}
+      ${c.is_flagged ? `<span class="badge badge-flagged">⚑ Flagged</span>` : ''}
+    `;
+
+    // Sentiment meter
+    const score = c.sentiment_score || 0;
+    const absScore = Math.abs(score);
+    const pct = Math.min(absScore * 100, 100);
+    const color = sentColor[c.sentiment] || 'var(--amber)';
+    document.getElementById('rp-sent-emoji').textContent = sentEmoji[c.sentiment] || '😐';
+    document.getElementById('rp-sent-label').textContent = c.sentiment ? (c.sentiment.charAt(0).toUpperCase() + c.sentiment.slice(1)) : 'Unknown';
+    document.getElementById('rp-sent-label').style.color = color;
+    document.getElementById('rp-sent-score').textContent = `Score: ${score.toFixed(2)}`;
+    document.getElementById('rp-sent-bar').style.width = pct + '%';
+    document.getElementById('rp-sent-bar').style.background = color;
+
+    // Previous reply
+    const prevEl = document.getElementById('rp-prev-reply');
+    if (c.is_replied && c.reply_text) {
+      prevEl.style.display = 'block';
+      document.getElementById('rp-prev-reply-text').textContent = c.reply_text;
+    } else {
+      prevEl.style.display = 'none';
+    }
+
+    // Reply textarea
+    const ta = document.getElementById('reply-textarea');
+    ta.value = '';
+    ta.disabled = c.is_replied;
+    ta.placeholder = c.is_replied ? 'Already replied to this comment' : 'Write a thoughtful reply…';
+    document.getElementById('send-reply-btn').disabled = c.is_replied;
+    document.getElementById('send-reply-btn').style.opacity = c.is_replied ? '0.5' : '1';
+    document.getElementById('reply-status-text').textContent = c.is_replied ? '✅ Replied' : 'Pending reply';
+
+    // Char counter
+    ta.oninput = () => {
+      document.getElementById('reply-char').textContent = `${ta.value.length} characters`;
+    };
+
+    // Flag button
+    document.getElementById('flag-btn').textContent = c.is_flagged ? '⚑ Unflag' : '⚑ Flag';
+  }
+
+  function closeReplyPanel() {
+    activeComment = null;
+    document.getElementById('reply-empty').style.display = 'flex';
+    document.getElementById('reply-content').style.display = 'none';
+    document.querySelectorAll('.comment-item').forEach(el => el.classList.remove('active-item'));
+  }
+
+  // ── Load saved replies ──
+  async function loadSavedReplies() {
+    const d = await apiFetch(`${API}/saved-replies/`);
+    savedReplies = d?.results || d || [];
+    renderSavedReplies();
+  }
+
+  function renderSavedReplies() {
+    const el = document.getElementById('rp-saved-list');
+    if (!savedReplies.length) {
+      el.innerHTML = `<div style="font-size:12px;color:var(--ink-4);">No saved replies yet. Create one in Settings.</div>`;
+      return;
+    }
+    el.innerHTML = savedReplies.slice(0,4).map(r => `
+      <div class="saved-reply-item" onclick="useSavedReply('${r.content.replace(/'/g,"\\'")}')">
+        <div class="saved-reply-title">${r.title}</div>
+        ${r.content}
+      </div>
+    `).join('');
+  }
+
+  function useSavedReply(text) {
+    const ta = document.getElementById('reply-textarea');
+    if (ta.disabled) return;
+    ta.value = text;
+    ta.focus();
+    document.getElementById('reply-char').textContent = `${text.length} characters`;
+    showToast('Template applied!', 'info');
+  }
+
+  // ── Send Reply ──
+  async function sendReply() {
+    if (!activeComment) return;
+    const text = document.getElementById('reply-textarea').value.trim();
+    if (!text) { showToast('Write a reply first', 'error'); return; }
+
+    const btn = document.getElementById('send-reply-btn');
+    btn.classList.add('loading');
+
+    const d = await apiFetch(`${API}/inbox/${activeComment.id}/reply/`, {
+      method: 'POST',
+      body: JSON.stringify({ reply_text: text })
+    });
+
+    btn.classList.remove('loading');
+
+    if (d) {
+      // Update local state
+      const idx = allComments.findIndex(c => c.id === activeComment.id);
+      if (idx !== -1) { allComments[idx].is_replied = true; allComments[idx].reply_text = text; }
+      showToast('Reply sent successfully! ✅', 'success');
+      updateCounts();
+      applyFiltersLocally();
+      openComment(activeComment.id); // refresh panel
+    } else {
+      showToast('Could not send reply. Platform may not be fully implemented yet.', 'error');
+    }
+  }
+
+  // ── Flag ──
+  async function flagCurrent() {
+    if (!activeComment) return;
+    const isFlagged = activeComment.is_flagged;
+
+    const d = await apiFetch(`${API}/inbox/${activeComment.id}/flag/`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: 'Flagged for review' })
+    });
+
+    if (d !== null) {
+      const idx = allComments.findIndex(c => c.id === activeComment.id);
+      if (idx !== -1) allComments[idx].is_flagged = !isFlagged;
+      showToast(isFlagged ? 'Unflagged' : 'Comment flagged for review', 'info');
+      updateCounts();
+      applyFiltersLocally();
+      openComment(activeComment.id);
+    }
+  }
+
+  function copyCommentText() {
+    if (!activeComment) return;
+    navigator.clipboard.writeText(activeComment.content || '');
+    showToast('Copied to clipboard', 'info');
+  }
+
+  // ── Bulk Select ──
+  function toggleSelect(e, id) {
+    e.stopPropagation();
+    if (selectedIds.has(id)) selectedIds.delete(id);
+    else selectedIds.add(id);
+    updateBulkBar();
+  }
+
+  function toggleSelectAll(el) {
+    if (el.checked) filteredComments.forEach(c => selectedIds.add(c.id));
+    else selectedIds.clear();
+    renderComments();
+    updateBulkBar();
+  }
+
+  function updateBulkBar() {
+    const n = selectedIds.size;
+    const btn = document.getElementById('bulk-reply-btn');
+    btn.style.display = n > 0 ? 'flex' : 'none';
+    document.getElementById('bulk-count').textContent = n;
+  }
+
+  function openBulkReply() {
+    document.getElementById('bulk-modal-count').textContent = selectedIds.size;
+    document.getElementById('bulk-modal').style.display = 'flex';
+    document.getElementById('bulk-textarea').focus();
+  }
+
+  function closeBulkModal() {
+    document.getElementById('bulk-modal').style.display = 'none';
+  }
+
+  async function sendBulkReply() {
+    const text = document.getElementById('bulk-textarea').value.trim();
+    if (!text) { showToast('Write a reply first', 'error'); return; }
+
+    const btn = document.getElementById('bulk-send-btn');
+    btn.classList.add('loading');
+
+    const d = await apiFetch(`${API}/inbox/bulk-reply/`, {
+      method: 'POST',
+      body: JSON.stringify({ comment_ids: [...selectedIds], reply_text: text })
+    });
+
+    btn.classList.remove('loading');
+    closeBulkModal();
+
+    if (d) {
+      const success = d.results?.filter(r => r.success).length || 0;
+      showToast(`Replied to ${success} comments! ✅`, 'success');
+      selectedIds.clear();
+      updateBulkBar();
+      loadComments();
+    } else {
+      showToast('Bulk reply failed', 'error');
+    }
+  }
+
+  // ── Sort ──
+  function sortComments() {
+    sortAsc = !sortAsc;
+    document.getElementById('sort-btn').innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="9" y2="18"/></svg> ${sortAsc ? 'Oldest' : 'Newest'}`;
+    applyFiltersLocally();
+  }
+
+  // ── Helpers ──
+  function fmtTime(str) {
+    if (!str) return '—';
+    const d = new Date(str);
+    const diff = Math.floor((Date.now() - d) / 1000);
+    if (diff < 60) return 'just now';
+    if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+    if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+    return d.toLocaleDateString('en-US', { month:'short', day:'numeric' });
+  }
+
+  let toastTimer;
+  function showToast(msg, type = 'success') {
+    const t = document.getElementById('toast');
+    document.getElementById('toast-msg').textContent = msg;
+    t.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,1245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SocialSync — Create Post</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink: #111110;
+      --ink-2: #3d3d3a;
+      --ink-3: #7a7a76;
+      --ink-4: #b0b0ab;
+      --surface: #ffffff;
+      --surface-2: #f6f5f2;
+      --surface-3: #eeecea;
+      --border: #e4e2de;
+      --border-2: #d4d2cd;
+      --accent: #2563eb;
+      --accent-2: #1d4ed8;
+      --accent-soft: #eff4ff;
+      --green: #16a34a;
+      --green-soft: #f0fdf4;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --twitter-c: #1da1f2;
+      --instagram-c: #e1306c;
+      --facebook-c: #1877f2;
+      --linkedin-c: #0a66c2;
+      --shadow-xs: 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-sm: 0 1px 4px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+      --shadow-md: 0 4px 12px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.04);
+      --shadow-lg: 0 12px 32px rgba(0,0,0,0.09), 0 4px 8px rgba(0,0,0,0.05);
+      --r: 12px;
+      --r-sm: 8px;
+      --r-full: 9999px;
+      --sidebar-w: 240px;
+      --font-d: 'Instrument Serif', Georgia, serif;
+      --font-b: 'DM Sans', sans-serif;
+    }
+
+    html, body { height: 100%; font-family: var(--font-b); background: var(--surface-2); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+    /* ═══ SIDEBAR (same as dashboard) ═══ */
+    .sidebar {
+      position: fixed; left: 0; top: 0; bottom: 0;
+      width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      z-index: 100;
+    }
+
+    .sidebar-brand {
+      padding: 24px 20px 20px;
+      display: flex; align-items: center; gap: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand-icon { width: 32px; height: 32px; background: var(--ink); border-radius: 9px; display: flex; align-items: center; justify-content: center; }
+    .brand-icon svg { width: 17px; height: 17px; fill: white; }
+    .brand-name { font-family: var(--font-d); font-size: 18px; letter-spacing: -0.3px; }
+
+    .sidebar-nav { flex: 1; padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+    .nav-section-label { font-size: 10.5px; font-weight: 600; color: var(--ink-4); letter-spacing: 0.8px; text-transform: uppercase; padding: 12px 10px 6px; }
+
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: var(--r-sm);
+      font-size: 13.5px; font-weight: 500; color: var(--ink-3);
+      cursor: pointer; transition: all 0.15s;
+      text-decoration: none; border: none; background: none;
+      font-family: var(--font-b); width: 100%; text-align: left;
+    }
+    .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.7; }
+    .nav-item:hover { background: var(--surface-2); color: var(--ink); }
+    .nav-item.active { background: var(--accent-soft); color: var(--accent); }
+    .nav-item.active svg { stroke: var(--accent); }
+
+    .sidebar-footer { padding: 16px 10px; border-top: 1px solid var(--border); }
+    .user-card { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; transition: background 0.15s; }
+    .user-card:hover { background: var(--surface-2); }
+    .user-avatar { width: 32px; height: 32px; background: linear-gradient(135deg,#667eea,#764ba2); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+    .user-info { flex: 1; min-width: 0; }
+    .user-name { font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .user-role { font-size: 11px; color: var(--ink-4); }
+
+    /* ═══ MAIN ═══ */
+    .main { margin-left: var(--sidebar-w); min-height: 100vh; display: flex; flex-direction: column; }
+
+    .topbar {
+      position: sticky; top: 0;
+      background: rgba(246,245,242,0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 32px;
+      display: flex; align-items: center; justify-content: space-between;
+      z-index: 50;
+      animation: fadeDown 0.4s ease both;
+    }
+
+    @keyframes fadeDown { from { transform: translateY(-8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+
+    .topbar-left { display: flex; flex-direction: column; gap: 1px; }
+    .topbar-title { font-family: var(--font-d); font-size: 20px; letter-spacing: -0.3px; }
+    .topbar-sub { font-size: 12px; color: var(--ink-4); }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 16px; border-radius: var(--r-sm);
+      font-size: 13px; font-weight: 500; font-family: var(--font-b);
+      cursor: pointer; transition: all 0.15s;
+      border: 1.5px solid var(--border);
+      background: var(--surface); color: var(--ink-2);
+    }
+    .btn:hover { border-color: var(--border-2); background: var(--surface-3); }
+    .btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .btn.primary { background: var(--ink); color: white; border-color: var(--ink); }
+    .btn.primary:hover { background: #1c1c1a; }
+    .btn.accent { background: var(--accent); color: white; border-color: var(--accent); }
+    .btn.accent:hover { background: var(--accent-2); border-color: var(--accent-2); }
+    .btn.green { background: var(--green); color: white; border-color: var(--green); }
+    .btn.green:hover { background: #15803d; }
+    .btn.loading { opacity: 0.7; pointer-events: none; }
+
+    .btn .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.6s linear infinite; display: none; }
+    .btn.loading .spinner { display: block; }
+    .btn.loading .btn-label { opacity: 0; position: absolute; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ═══ CONTENT ═══ */
+    .content {
+      padding: 28px 32px;
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* ─── Left Column ─── */
+    .left-col { display: flex; flex-direction: column; gap: 16px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      box-shadow: var(--shadow-xs);
+      overflow: hidden;
+      animation: fadeUp 0.4s ease both;
+    }
+    .card:nth-child(1) { animation-delay: 0.05s; }
+    .card:nth-child(2) { animation-delay: 0.10s; }
+    .card:nth-child(3) { animation-delay: 0.15s; }
+
+    .card-head {
+      padding: 18px 20px 0;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .card-title { font-family: var(--font-d); font-size: 15px; letter-spacing: -0.2px; color: var(--ink); }
+    .card-body { padding: 16px 20px 20px; }
+
+    /* Platform selector */
+    .platform-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+
+    .plat-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 7px;
+      padding: 14px 8px;
+      border: 2px solid var(--border);
+      border-radius: var(--r-sm);
+      cursor: pointer; background: var(--surface);
+      transition: all 0.18s;
+      position: relative;
+    }
+
+    .plat-btn:hover { border-color: var(--border-2); background: var(--surface-2); transform: translateY(-1px); }
+    .plat-btn.selected { border-color: currentColor; background: var(--accent-soft); box-shadow: 0 0 0 3px rgba(37,99,235,0.08); }
+
+    .plat-btn[data-platform="twitter"].selected  { border-color: var(--twitter-c); background: #e8f5fe; box-shadow: 0 0 0 3px rgba(29,161,242,0.10); }
+    .plat-btn[data-platform="instagram"].selected { border-color: var(--instagram-c); background: #fdf0f5; box-shadow: 0 0 0 3px rgba(225,48,108,0.10); }
+    .plat-btn[data-platform="facebook"].selected  { border-color: var(--facebook-c); background: #edf3ff; box-shadow: 0 0 0 3px rgba(24,119,242,0.10); }
+    .plat-btn[data-platform="linkedin"].selected  { border-color: var(--linkedin-c); background: #e8f1f8; box-shadow: 0 0 0 3px rgba(10,102,194,0.10); }
+
+    .plat-btn .plat-emoji { font-size: 22px; }
+    .plat-btn .plat-label { font-size: 11.5px; font-weight: 600; color: var(--ink-3); }
+    .plat-btn.selected .plat-label { color: var(--ink); }
+
+    .plat-check {
+      position: absolute; top: 6px; right: 6px;
+      width: 16px; height: 16px;
+      background: var(--green);
+      border-radius: 50%;
+      display: none; align-items: center; justify-content: center;
+    }
+    .plat-btn.selected .plat-check { display: flex; }
+    .plat-check svg { width: 9px; height: 9px; stroke: white; fill: none; stroke-width: 2.5; }
+
+    /* Account chips under platforms */
+    .account-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .account-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px 5px 8px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--r-full);
+      font-size: 12px; font-weight: 500; color: var(--ink-3);
+      cursor: pointer; background: var(--surface);
+      transition: all 0.15s;
+    }
+    .account-chip:hover { border-color: var(--border-2); color: var(--ink); }
+    .account-chip.selected { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .account-chip .chip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-4); }
+    .account-chip.selected .chip-dot { background: var(--accent); }
+
+    /* Content editor */
+    .editor-wrap { position: relative; }
+
+    .content-textarea {
+      width: 100%; min-height: 160px;
+      padding: 14px 16px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--r-sm);
+      font-size: 14px; line-height: 1.6;
+      font-family: var(--font-b); color: var(--ink);
+      background: var(--surface); resize: vertical;
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .content-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.09); }
+    .content-textarea::placeholder { color: var(--ink-4); }
+
+    .editor-toolbar {
+      display: flex; align-items: center; gap: 6px;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border: 1.5px solid var(--border);
+      border-top: none;
+      border-radius: 0 0 var(--r-sm) var(--r-sm);
+      flex-wrap: wrap;
+    }
+
+    .toolbar-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 10px;
+      border-radius: 6px; border: 1px solid transparent;
+      font-size: 12px; font-weight: 500; font-family: var(--font-b);
+      color: var(--ink-3); background: none; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .toolbar-btn:hover { background: var(--surface-3); color: var(--ink); border-color: var(--border); }
+    .toolbar-btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+    .toolbar-btn.ai-btn { color: var(--accent); }
+    .toolbar-btn.ai-btn:hover { background: var(--accent-soft); border-color: #bfdbfe; }
+
+    .char-counter {
+      margin-left: auto;
+      font-size: 12px; color: var(--ink-4);
+    }
+    .char-counter.warn { color: var(--amber); }
+    .char-counter.over { color: var(--red); font-weight: 600; }
+
+    /* Media upload */
+    .media-drop {
+      border: 2px dashed var(--border);
+      border-radius: var(--r-sm);
+      padding: 28px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .media-drop:hover, .media-drop.drag-over { border-color: var(--accent); background: var(--accent-soft); }
+    .media-drop input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .media-drop-icon { font-size: 28px; margin-bottom: 10px; }
+    .media-drop-title { font-size: 13.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 4px; }
+    .media-drop-sub { font-size: 12px; color: var(--ink-4); }
+
+    .media-preview { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .media-thumb {
+      position: relative; width: 80px; height: 80px;
+      border-radius: var(--r-sm); overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .media-thumb img, .media-thumb video { width: 100%; height: 100%; object-fit: cover; }
+    .media-thumb-del {
+      position: absolute; top: 4px; right: 4px;
+      width: 20px; height: 20px;
+      background: rgba(0,0,0,0.6); color: white;
+      border-radius: 50%; border: none;
+      font-size: 12px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      line-height: 1;
+    }
+
+    /* Scheduling */
+    .schedule-tabs { display: flex; gap: 0; border: 1.5px solid var(--border); border-radius: var(--r-sm); overflow: hidden; }
+    .schedule-tab {
+      flex: 1; padding: 9px 12px; text-align: center;
+      font-size: 13px; font-weight: 500; color: var(--ink-3);
+      cursor: pointer; background: var(--surface);
+      border: none; font-family: var(--font-b);
+      transition: all 0.15s; border-right: 1px solid var(--border);
+    }
+    .schedule-tab:last-child { border-right: none; }
+    .schedule-tab:hover { background: var(--surface-2); color: var(--ink); }
+    .schedule-tab.active { background: var(--ink); color: white; }
+
+    .schedule-panel { display: none; margin-top: 14px; }
+    .schedule-panel.active { display: block; animation: fadeUp 0.25s ease both; }
+
+    .datetime-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--ink-3); letter-spacing: 0.2px; text-transform: uppercase; }
+
+    .field input[type=date],
+    .field input[type=time],
+    .field input[type=datetime-local],
+    .field select {
+      padding: 9px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--r-sm);
+      font-size: 13.5px; font-family: var(--font-b);
+      color: var(--ink); background: var(--surface);
+      outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+    }
+    .field input:focus, .field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.09); }
+
+    .optimal-time-card {
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px 14px;
+      background: var(--accent-soft);
+      border: 1px solid #bfdbfe;
+      border-radius: var(--r-sm);
+    }
+    .optimal-time-icon { font-size: 20px; }
+    .optimal-time-title { font-size: 13px; font-weight: 600; color: var(--accent); }
+    .optimal-time-val { font-size: 12px; color: var(--ink-3); margin-top: 1px; }
+
+    /* Action bar */
+    .action-bar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 16px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .action-bar-left { display: flex; gap: 8px; }
+    .action-bar-right { margin-left: auto; display: flex; gap: 8px; }
+
+    /* ─── Right Column ─── */
+    .right-col { display: flex; flex-direction: column; gap: 16px; animation: slideIn 0.4s 0.1s ease both; }
+
+    /* Preview card */
+    .preview-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      box-shadow: var(--shadow-xs);
+      overflow: hidden;
+      position: sticky;
+      top: 80px;
+    }
+
+    .preview-tabs { display: flex; border-bottom: 1px solid var(--border); }
+    .preview-tab {
+      flex: 1; padding: 11px 8px; text-align: center;
+      font-size: 12px; font-weight: 500; color: var(--ink-4);
+      cursor: pointer; border: none; background: none; font-family: var(--font-b);
+      transition: all 0.15s; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    }
+    .preview-tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+
+    .preview-body { padding: 16px; min-height: 220px; }
+
+    .post-mock {
+      border: 1px solid var(--border);
+      border-radius: var(--r-sm);
+      overflow: hidden;
+    }
+
+    .post-mock-head {
+      display: flex; align-items: center; gap: 9px;
+      padding: 11px 13px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .mock-avatar {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      flex-shrink: 0;
+    }
+
+    .mock-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+    .mock-handle { font-size: 11px; color: var(--ink-4); }
+    .mock-plat-icon { margin-left: auto; font-size: 16px; }
+
+    .post-mock-body { padding: 12px 13px; }
+    .mock-text {
+      font-size: 13px; color: var(--ink-2); line-height: 1.6;
+      word-break: break-word; white-space: pre-wrap;
+      min-height: 40px;
+    }
+    .mock-text.placeholder { color: var(--ink-4); font-style: italic; }
+
+    .mock-media-preview { margin-top: 10px; border-radius: 6px; overflow: hidden; background: var(--surface-3); min-height: 80px; display: none; }
+    .mock-media-preview img { width: 100%; display: block; }
+
+    .post-mock-footer {
+      display: flex; gap: 16px;
+      padding: 10px 13px;
+      border-top: 1px solid var(--border);
+    }
+
+    .mock-action { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-4); }
+    .mock-action svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+
+    /* AI suggestions card */
+    .ai-suggestions-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      box-shadow: var(--shadow-xs);
+      overflow: hidden;
+    }
+
+    .ai-card-head {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    .ai-card-title { font-size: 13.5px; font-weight: 600; color: var(--ink); display: flex; align-items: center; gap: 7px; }
+
+    .ai-loading { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-4); padding: 20px 16px; }
+    .ai-loading .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+    .ai-loading .dot:nth-child(2) { animation-delay: 0.2s; }
+    .ai-loading .dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse { 0%,100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.1); } }
+
+    .ai-content { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+
+    .ai-section-label { font-size: 10.5px; font-weight: 700; color: var(--ink-4); letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 2px; }
+
+    .hashtag-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .hashtag {
+      padding: 4px 10px;
+      background: var(--accent-soft); color: var(--accent);
+      border-radius: var(--r-full); font-size: 12px; font-weight: 500;
+      cursor: pointer; transition: background 0.15s; border: 1px solid #bfdbfe;
+    }
+    .hashtag:hover { background: #dbeafe; }
+    .hashtag.inserted { background: var(--green-soft); color: var(--green); border-color: #bbf7d0; }
+
+    .suggestion-item {
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: var(--r-sm);
+      font-size: 12.5px; color: var(--ink-2); line-height: 1.6;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .suggestion-item:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+    .suggestion-item:hover::after { content: ' ← use this'; color: var(--accent); font-size: 11px; }
+
+    .sentiment-bar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border);
+    }
+    .sentiment-emoji { font-size: 18px; }
+    .sentiment-label { font-size: 13px; font-weight: 600; }
+    .sentiment-score { font-size: 11px; color: var(--ink-4); margin-left: auto; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      padding: 12px 18px;
+      border-radius: var(--r-sm);
+      font-size: 13.5px; font-weight: 500;
+      display: flex; align-items: center; gap: 10px;
+      box-shadow: var(--shadow-lg);
+      z-index: 1000;
+      transform: translateY(80px); opacity: 0;
+      transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+      max-width: 340px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { background: var(--ink); color: white; }
+    .toast.error { background: var(--red); color: white; }
+    .toast.info { background: var(--accent); color: white; }
+    .toast svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; flex-shrink: 0; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--border-2); border-radius: 4px; }
+
+    @media (max-width: 1100px) {
+      .content { grid-template-columns: 1fr; }
+      .preview-card { position: static; }
+    }
+    @media (max-width: 768px) {
+      :root { --sidebar-w: 0px; }
+      .sidebar { display: none; }
+      .main { margin-left: 0; }
+      .content { padding: 20px 16px; }
+      .platform-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══ SIDEBAR ═══ -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div>
+    <span class="brand-name">SocialSync</span>
+  </div>
+  <nav class="sidebar-nav">
+    <span class="nav-section-label">Main</span>
+    <a class="nav-item" href="/dashboard/">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Dashboard
+    </a>
+    <a class="nav-item active" href="/create-post/">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      Create Post
+    </a>
+    <a class="nav-item" href="/scheduler/">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      Scheduler
+    </a>
+    <a class="nav-item" href="/inbox/">
+      <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Inbox
+    </a>
+    <span class="nav-section-label">Insights</span>
+    <a class="nav-item" href="/analytics/">
+      <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+      Analytics
+    </a>
+    <a class="nav-item" href="/analytics/">
+      <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Growth
+    </a>
+    <a class="nav-item" href="/growth/">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+      Reports
+    </a>
+    <span class="nav-section-label">Manage</span>
+    <a class="nav-item" href="/reports/">
+      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Team
+    </a>
+    <a class="nav-item" href="/login/" onclick="localStorage.clear()">
+      <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      Logout
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar" id="sidebar-avatar">U</div>
+      <div class="user-info">
+        <div class="user-name" id="sidebar-username">Loading…</div>
+        <div class="user-role">Social Manager</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">Create Post</div>
+      <div class="topbar-sub">Compose & schedule content across all platforms</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn" onclick="clearForm()">
+        <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.69"/></svg>
+        Clear
+      </button>
+      <button class="btn" onclick="submitPost('draft')">
+        <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+        Save Draft
+      </button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- ─── LEFT COLUMN ─── -->
+    <div class="left-col">
+
+      <!-- 1. Platform Selection -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Publish to</div>
+          <span style="font-size:12px;color:var(--ink-4)" id="selected-count">Select platforms</span>
+        </div>
+        <div class="card-body">
+          <div class="platform-grid" id="platform-grid">
+            <div class="plat-btn" data-platform="twitter" onclick="togglePlatform(this)">
+              <div class="plat-check"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+              <span class="plat-emoji">𝕏</span>
+              <span class="plat-label">Twitter</span>
+            </div>
+            <div class="plat-btn" data-platform="instagram" onclick="togglePlatform(this)">
+              <div class="plat-check"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+              <span class="plat-emoji">📸</span>
+              <span class="plat-label">Instagram</span>
+            </div>
+            <div class="plat-btn" data-platform="facebook" onclick="togglePlatform(this)">
+              <div class="plat-check"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+              <span class="plat-emoji">📘</span>
+              <span class="plat-label">Facebook</span>
+            </div>
+            <div class="plat-btn" data-platform="linkedin" onclick="togglePlatform(this)">
+              <div class="plat-check"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
+              <span class="plat-emoji">🔗</span>
+              <span class="plat-label">LinkedIn</span>
+            </div>
+          </div>
+          <div class="account-chips" id="account-chips">
+            <span style="font-size:12px;color:var(--ink-4);padding:4px 2px;">Select platforms above to pick accounts</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Content Editor -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">Content</div>
+        </div>
+        <div class="card-body" style="padding-bottom:0;">
+          <div class="editor-wrap">
+            <textarea
+              class="content-textarea"
+              id="post-content"
+              placeholder="What do you want to share today? Your audience is waiting…"
+              oninput="onContentInput()"
+              maxlength="5000"
+            ></textarea>
+            <div class="editor-toolbar">
+              <button class="toolbar-btn" onclick="insertEmoji()">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+                Emoji
+              </button>
+              <button class="toolbar-btn ai-btn" onclick="getAISuggestions()" id="ai-suggest-btn">
+                <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                AI Suggest
+              </button>
+              <button class="toolbar-btn" onclick="checkSentiment()" id="sentiment-btn">
+                <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                Check Tone
+              </button>
+              <span class="char-counter" id="char-counter">0 / 280</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Media Upload -->
+        <div class="card-body" style="padding-top:14px;">
+          <div class="media-drop" id="media-drop"
+            ondragover="handleDragOver(event)"
+            ondragleave="handleDragLeave(event)"
+            ondrop="handleDrop(event)"
+          >
+            <input type="file" id="media-input" accept="image/*,video/*" multiple onchange="handleFileSelect(event)"/>
+            <div class="media-drop-icon">🖼️</div>
+            <div class="media-drop-title">Drop media here or click to upload</div>
+            <div class="media-drop-sub">JPG, PNG, GIF, MP4 · Max 10MB</div>
+          </div>
+          <div class="media-preview" id="media-preview"></div>
+        </div>
+
+        <!-- Action Bar -->
+        <div class="action-bar">
+          <div class="action-bar-left">
+            <span style="font-size:12px;color:var(--ink-4);display:flex;align-items:center;gap:5px;">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+              <span id="status-label">Draft</span>
+            </span>
+          </div>
+          <div class="action-bar-right">
+            <button class="btn accent" onclick="submitPost('post_now')" id="post-now-btn">
+              <div class="spinner"></div>
+              <span class="btn-label">Post Now</span>
+            </button>
+            <button class="btn green" onclick="submitPost('schedule')" id="schedule-btn">
+              <div class="spinner"></div>
+              <span class="btn-label">
+                <svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:white;fill:none;stroke-width:2;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                Schedule
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Scheduling -->
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">When to post</div>
+        </div>
+        <div class="card-body">
+          <div class="schedule-tabs">
+            <button class="schedule-tab active" onclick="setScheduleMode('now', this)">Post Now</button>
+            <button class="schedule-tab" onclick="setScheduleMode('schedule', this)">Custom Time</button>
+            <button class="schedule-tab" onclick="setScheduleMode('optimal', this)">AI Optimal</button>
+          </div>
+
+          <div class="schedule-panel active" id="panel-now">
+            <p style="font-size:13px;color:var(--ink-3);margin-top:6px;">Your post will be published immediately across all selected platforms.</p>
+          </div>
+
+          <div class="schedule-panel" id="panel-schedule">
+            <div class="datetime-row">
+              <div class="field">
+                <label>Date</label>
+                <input type="date" id="sched-date" />
+              </div>
+              <div class="field">
+                <label>Time</label>
+                <input type="time" id="sched-time" />
+              </div>
+            </div>
+            <div class="field" style="margin-top:12px;">
+              <label>Timezone</label>
+              <select id="sched-tz">
+                <option value="UTC">UTC</option>
+                <option value="Asia/Karachi">Asia/Karachi (PKT)</option>
+                <option value="America/New_York">America/New_York (EST)</option>
+                <option value="America/Los_Angeles">America/Los_Angeles (PST)</option>
+                <option value="Europe/London">Europe/London (GMT)</option>
+                <option value="Europe/Berlin">Europe/Berlin (CET)</option>
+                <option value="Asia/Dubai">Asia/Dubai (GST)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="schedule-panel" id="panel-optimal">
+            <div class="optimal-time-card" id="optimal-time-display">
+              <div class="optimal-time-icon">✨</div>
+              <div>
+                <div class="optimal-time-title">AI Recommended Time</div>
+                <div class="optimal-time-val" id="optimal-time-val">Loading from your analytics…</div>
+              </div>
+            </div>
+            <p style="font-size:12px;color:var(--ink-4);margin-top:10px;">Based on your historical engagement patterns, this is when your audience is most active.</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ─── RIGHT COLUMN ─── -->
+    <div class="right-col">
+
+      <!-- Live Preview -->
+      <div class="preview-card">
+        <div style="padding:14px 16px 12px;border-bottom:1px solid var(--border);">
+          <div style="font-size:13.5px;font-weight:600;color:var(--ink);">Live Preview</div>
+          <div style="font-size:11px;color:var(--ink-4);margin-top:1px;">See how your post will look</div>
+        </div>
+        <div class="preview-tabs" id="preview-tabs">
+          <button class="preview-tab active" data-plat="twitter" onclick="setPreviewPlatform('twitter', this)">𝕏 Twitter</button>
+          <button class="preview-tab" data-plat="instagram" onclick="setPreviewPlatform('instagram', this)">📸 Instagram</button>
+          <button class="preview-tab" data-plat="facebook" onclick="setPreviewPlatform('facebook', this)">📘 Facebook</button>
+          <button class="preview-tab" data-plat="linkedin" onclick="setPreviewPlatform('linkedin', this)">🔗 LinkedIn</button>
+        </div>
+        <div class="preview-body">
+          <div class="post-mock">
+            <div class="post-mock-head">
+              <div class="mock-avatar"></div>
+              <div>
+                <div class="mock-name" id="preview-name">Your Name</div>
+                <div class="mock-handle" id="preview-handle">@username</div>
+              </div>
+              <div class="mock-plat-icon" id="preview-plat-icon">𝕏</div>
+            </div>
+            <div class="post-mock-body">
+              <div class="mock-text placeholder" id="preview-text">Your post content will appear here…</div>
+              <div class="mock-media-preview" id="preview-media"></div>
+            </div>
+            <div class="post-mock-footer">
+              <div class="mock-action"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg> Like</div>
+              <div class="mock-action"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Reply</div>
+              <div class="mock-action"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg> Share</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI Suggestions -->
+      <div class="ai-suggestions-card">
+        <div class="ai-card-head">
+          <div class="ai-card-title">✨ AI Assistant</div>
+          <button class="btn" style="padding:5px 10px;font-size:12px;" onclick="getAISuggestions()">Refresh</button>
+        </div>
+        <div id="ai-panel">
+          <div class="ai-loading">
+            <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+            <span>Type content to get AI suggestions…</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">
+  <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+  <span id="toast-msg">Done!</span>
+</div>
+
+<script>
+  const API = 'http://127.0.0.1:8000/api';
+  function getToken() { return localStorage.getItem('access_token'); }
+  function authHeaders() { return { 'Authorization': `Bearer ${getToken()}` }; }
+  async function apiFetch(url, opts = {}) {
+    opts.headers = { 'Content-Type': 'application/json', ...authHeaders(), ...(opts.headers || {}) };
+    const res = await fetch(url, opts);
+    if (res.status === 401) { window.location.href = '/login/'; return null; }
+    return res.ok ? res.json() : res.json().catch(() => null);
+  }
+
+  // ── State ──
+  let allAccounts = [];
+  let selectedAccountIds = new Set();
+  let selectedPlatforms = new Set();
+  let mediaFiles = [];
+  let scheduleMode = 'now';
+  let aiDebounceTimer = null;
+  let currentPreviewPlatform = 'twitter';
+  let username = '';
+
+  // ── Init ──
+  (async function init() {
+    if (!getToken()) { window.location.href = '/login/'; return; }
+    await Promise.all([loadProfile(), loadAccounts(), loadOptimalTime()]);
+    setDefaultDateTime();
+  })();
+
+  async function loadProfile() {
+    const data = await apiFetch(`${API}/auth/profile/`);
+    if (!data) return;
+    username = data.username || 'User';
+    document.getElementById('sidebar-username').textContent = username;
+    document.getElementById('sidebar-avatar').textContent = username.charAt(0).toUpperCase();
+    document.getElementById('preview-name').textContent = username;
+  }
+
+  async function loadAccounts() {
+    const data = await apiFetch(`${API}/social-accounts/`);
+    allAccounts = data?.results || data || [];
+  }
+
+  async function loadOptimalTime() {
+    const data = await apiFetch(`${API}/insights/ai-recommendations/`);
+    if (data?.best_posting_time) {
+      document.getElementById('optimal-time-val').textContent = data.best_posting_time;
+    } else {
+      document.getElementById('optimal-time-val').textContent = 'Not enough data yet';
+    }
+  }
+
+  function setDefaultDateTime() {
+    const now = new Date();
+    now.setHours(now.getHours() + 1, 0, 0, 0);
+    const pad = n => String(n).padStart(2, '0');
+    document.getElementById('sched-date').value = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+    document.getElementById('sched-time').value = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  }
+
+  // ── Platform Selection ──
+  function togglePlatform(btn) {
+    const plat = btn.dataset.platform;
+    btn.classList.toggle('selected');
+
+    if (btn.classList.contains('selected')) {
+      selectedPlatforms.add(plat);
+    } else {
+      selectedPlatforms.delete(plat);
+      // deselect accounts for this platform
+      allAccounts.filter(a => a.platform === plat).forEach(a => selectedAccountIds.delete(a.id));
+    }
+
+    updateSelectedCount();
+    renderAccountChips();
+    updatePreviewTabs();
+  }
+
+  function updateSelectedCount() {
+    const el = document.getElementById('selected-count');
+    const n = selectedPlatforms.size;
+    el.textContent = n === 0 ? 'Select platforms' : `${n} platform${n > 1 ? 's' : ''} selected`;
+  }
+
+  function renderAccountChips() {
+    const el = document.getElementById('account-chips');
+    if (!selectedPlatforms.size) {
+      el.innerHTML = `<span style="font-size:12px;color:var(--ink-4);padding:4px 2px;">Select platforms above to pick accounts</span>`;
+      return;
+    }
+
+    const platformAccounts = allAccounts.filter(a => selectedPlatforms.has(a.platform));
+    if (!platformAccounts.length) {
+      el.innerHTML = `<span style="font-size:12px;color:var(--red);padding:4px 2px;">⚠ No connected accounts for selected platforms. <a href="#" style="color:var(--accent)">Connect now</a></span>`;
+      return;
+    }
+
+    // Auto-select all accounts for selected platforms
+    platformAccounts.forEach(a => selectedAccountIds.add(a.id));
+
+    const platMeta = { twitter: '𝕏', instagram: '📸', facebook: '📘', linkedin: '🔗' };
+    el.innerHTML = platformAccounts.map(acc => `
+      <div class="account-chip selected" data-id="${acc.id}" onclick="toggleAccount(this, ${acc.id})">
+        <span class="chip-dot"></span>
+        ${platMeta[acc.platform] || '🌐'} @${acc.username || acc.social_id}
+      </div>
+    `).join('');
+
+    // Update preview handle
+    const first = platformAccounts.find(a => a.platform === currentPreviewPlatform);
+    if (first) document.getElementById('preview-handle').textContent = `@${first.username || first.social_id}`;
+  }
+
+  function toggleAccount(el, id) {
+    el.classList.toggle('selected');
+    if (el.classList.contains('selected')) selectedAccountIds.add(id);
+    else selectedAccountIds.delete(id);
+  }
+
+  function updatePreviewTabs() {
+    const tabs = document.querySelectorAll('.preview-tab');
+    tabs.forEach(t => {
+      const plat = t.dataset.plat;
+      t.style.display = selectedPlatforms.has(plat) || selectedPlatforms.size === 0 ? '' : 'none';
+    });
+    // Auto-switch to first selected
+    if (selectedPlatforms.size && !selectedPlatforms.has(currentPreviewPlatform)) {
+      const first = [...selectedPlatforms][0];
+      const tab = document.querySelector(`.preview-tab[data-plat="${first}"]`);
+      if (tab) setPreviewPlatform(first, tab);
+    }
+  }
+
+  // ── Preview ──
+  const platIcons = { twitter: '𝕏', instagram: '📸', facebook: '📘', linkedin: '🔗' };
+
+  function setPreviewPlatform(plat, btn) {
+    currentPreviewPlatform = plat;
+    document.querySelectorAll('.preview-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('preview-plat-icon').textContent = platIcons[plat] || '🌐';
+    const acc = allAccounts.find(a => a.platform === plat);
+    document.getElementById('preview-handle').textContent = acc ? `@${acc.username || acc.social_id}` : `@yourhandle`;
+    updatePreview();
+  }
+
+  function updatePreview() {
+    const text = document.getElementById('post-content').value;
+    const previewEl = document.getElementById('preview-text');
+    if (text.trim()) {
+      previewEl.textContent = text;
+      previewEl.classList.remove('placeholder');
+    } else {
+      previewEl.textContent = 'Your post content will appear here…';
+      previewEl.classList.add('placeholder');
+    }
+  }
+
+  // ── Content Input ──
+  function onContentInput() {
+    const val = document.getElementById('post-content').value;
+    const len = val.length;
+    const limit = currentPreviewPlatform === 'twitter' ? 280 : 2200;
+    const counter = document.getElementById('char-counter');
+    counter.textContent = `${len} / ${limit}`;
+    counter.className = 'char-counter' + (len > limit ? ' over' : len > limit * 0.85 ? ' warn' : '');
+    updatePreview();
+
+    // Debounce AI suggestions
+    clearTimeout(aiDebounceTimer);
+    if (val.trim().length > 20) {
+      aiDebounceTimer = setTimeout(() => getAISuggestions(true), 1500);
+    }
+  }
+
+  function insertEmoji() {
+    const emojis = ['😊','🚀','💡','🎯','🔥','✨','💪','🌟','👏','🎉','📊','💼','🤝','🌍'];
+    const emoji = emojis[Math.floor(Math.random() * emojis.length)];
+    const ta = document.getElementById('post-content');
+    const pos = ta.selectionStart;
+    ta.value = ta.value.slice(0, pos) + emoji + ta.value.slice(pos);
+    ta.selectionStart = ta.selectionEnd = pos + emoji.length;
+    ta.focus();
+    onContentInput();
+  }
+
+  // ── Schedule Mode ──
+  function setScheduleMode(mode, btn) {
+    scheduleMode = mode;
+    document.querySelectorAll('.schedule-tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.schedule-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById(`panel-${mode}`).classList.add('active');
+    document.getElementById('status-label').textContent = mode === 'now' ? 'Will post now' : mode === 'schedule' ? 'Scheduled' : 'AI Optimized';
+  }
+
+  // ── Media ──
+  function handleDragOver(e) { e.preventDefault(); document.getElementById('media-drop').classList.add('drag-over'); }
+  function handleDragLeave() { document.getElementById('media-drop').classList.remove('drag-over'); }
+  function handleDrop(e) { e.preventDefault(); handleDragLeave(); if (e.dataTransfer.files) addFiles([...e.dataTransfer.files]); }
+  function handleFileSelect(e) { addFiles([...e.target.files]); }
+
+  function addFiles(files) {
+    files.forEach(f => {
+      if (f.size > 10 * 1024 * 1024) { showToast('File too large (max 10MB)', 'error'); return; }
+      mediaFiles.push(f);
+      renderMediaPreview();
+    });
+  }
+
+  function renderMediaPreview() {
+    const el = document.getElementById('media-preview');
+    const mockMedia = document.getElementById('preview-media');
+
+    if (!mediaFiles.length) { el.innerHTML = ''; mockMedia.style.display = 'none'; return; }
+
+    el.innerHTML = mediaFiles.map((f, i) => {
+      const url = URL.createObjectURL(f);
+      const isVideo = f.type.startsWith('video');
+      return `
+        <div class="media-thumb">
+          ${isVideo ? `<video src="${url}" muted></video>` : `<img src="${url}" alt="media"/>`}
+          <button class="media-thumb-del" onclick="removeMedia(${i})">×</button>
+        </div>
+      `;
+    }).join('');
+
+    // Update preview
+    const firstImg = mediaFiles.find(f => f.type.startsWith('image'));
+    if (firstImg) {
+      mockMedia.style.display = 'block';
+      mockMedia.innerHTML = `<img src="${URL.createObjectURL(firstImg)}" alt="preview"/>`;
+    }
+  }
+
+  function removeMedia(i) { mediaFiles.splice(i, 1); renderMediaPreview(); }
+
+  // ── AI Suggestions ──
+  async function getAISuggestions(silent = false) {
+    const text = document.getElementById('post-content').value.trim();
+    const panel = document.getElementById('ai-panel');
+
+    if (!text) {
+      panel.innerHTML = `<div class="ai-loading"><div class="dot"></div><div class="dot"></div><div class="dot"></div><span>Type content to get AI suggestions…</span></div>`;
+      return;
+    }
+
+    if (!silent) {
+      panel.innerHTML = `<div class="ai-loading"><div class="dot"></div><div class="dot"></div><div class="dot"></div><span>Analyzing your content…</span></div>`;
+    }
+
+    const data = await apiFetch(`${API}/insights/ai-recommendations/?text=${encodeURIComponent(text)}&use_ai=false`);
+    if (!data) { panel.innerHTML = `<div class="ai-loading"><span>Could not load suggestions</span></div>`; return; }
+
+    const hashtags = data.recommended_hashtags || [];
+    const suggestions = data.content_suggestions || [];
+    const sentimentLabel = data.sentiment_label || 'Neutral';
+    const sentimentScore = (data.sentiment_score || 0).toFixed(2);
+    const sentimentEmoji = sentimentLabel === 'Positive' ? '😊' : sentimentLabel === 'Negative' ? '😟' : '😐';
+    const sentimentColor = sentimentLabel === 'Positive' ? 'var(--green)' : sentimentLabel === 'Negative' ? 'var(--red)' : 'var(--amber)';
+
+    panel.innerHTML = `
+      <div class="ai-content">
+        <div>
+          <div class="ai-section-label">Content Tone</div>
+          <div class="sentiment-bar">
+            <span class="sentiment-emoji">${sentimentEmoji}</span>
+            <span class="sentiment-label" style="color:${sentimentColor}">${sentimentLabel}</span>
+            <span class="sentiment-score">Score: ${sentimentScore}</span>
+          </div>
+        </div>
+        ${hashtags.length ? `
+        <div>
+          <div class="ai-section-label">Suggested Hashtags <span style="color:var(--ink-4);font-weight:400;text-transform:none;letter-spacing:0;">· click to insert</span></div>
+          <div class="hashtag-row">
+            ${hashtags.map(h => `<span class="hashtag" onclick="insertHashtag(this,'${h}')">${h.startsWith('#') ? h : '#'+h}</span>`).join('')}
+          </div>
+        </div>
+        ` : ''}
+        ${suggestions.length ? `
+        <div>
+          <div class="ai-section-label">Content Ideas <span style="color:var(--ink-4);font-weight:400;text-transform:none;letter-spacing:0;">· click to use</span></div>
+          ${suggestions.slice(0,3).map(s => `<div class="suggestion-item" onclick="useContent('${s.replace(/'/g,"\\'")}')">💡 ${s}</div>`).join('')}
+        </div>
+        ` : ''}
+        <div>
+          <div class="ai-section-label">Best Time to Post</div>
+          <div style="font-size:13px;color:var(--ink-2);font-weight:500;">⏰ ${data.best_posting_time || 'Not enough data'}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  async function checkSentiment() {
+    const text = document.getElementById('post-content').value.trim();
+    if (!text) { showToast('Write something first!', 'error'); return; }
+    const data = await apiFetch(`${API}/insights/check-sentiment/`, { method: 'POST', body: JSON.stringify({ text }) });
+    if (data) showToast(`Tone: ${data.label} (${data.score.toFixed(2)})`, 'info');
+  }
+
+  function insertHashtag(el, tag) {
+    const ta = document.getElementById('post-content');
+    const h = tag.startsWith('#') ? tag : '#' + tag;
+    ta.value = ta.value.trim() + ' ' + h;
+    el.classList.add('inserted');
+    onContentInput();
+    showToast(`${h} inserted!`, 'success');
+  }
+
+  function useContent(text) {
+    document.getElementById('post-content').value = text;
+    onContentInput();
+    showToast('Content applied!', 'success');
+  }
+
+  // ── Submit Post ──
+  async function submitPost(mode) {
+    const content = document.getElementById('post-content').value.trim();
+
+    if (!content) { showToast('Please write some content first', 'error'); return; }
+    if (selectedAccountIds.size === 0) {
+      // If no accounts selected but platforms are, use any available account
+      if (allAccounts.length === 0) { showToast('No connected accounts. Connect a social account first.', 'error'); return; }
+      allAccounts.forEach(a => selectedAccountIds.add(a.id));
+      if (selectedAccountIds.size === 0) { showToast('Please select at least one account', 'error'); return; }
+    }
+
+    const btnId = mode === 'schedule' ? 'schedule-btn' : 'post-now-btn';
+    const btn = document.getElementById(btnId);
+    btn.classList.add('loading');
+
+    // Build scheduled_time
+    let scheduled_time = null;
+    if (mode === 'schedule' || scheduleMode === 'schedule') {
+      const date = document.getElementById('sched-date').value;
+      const time = document.getElementById('sched-time').value;
+      if (date && time) scheduled_time = new Date(`${date}T${time}`).toISOString();
+    }
+
+    const postData = {
+      content,
+      account_ids: [...selectedAccountIds],
+      status: mode === 'draft' ? 'draft' : 'scheduled',
+    };
+
+    if (scheduled_time) postData.scheduled_time = scheduled_time;
+
+    try {
+      // If media, use FormData
+      let res;
+      if (mediaFiles.length) {
+        const formData = new FormData();
+        formData.append('content', content);
+        [...selectedAccountIds].forEach(id => formData.append('account_ids', id));
+        if (scheduled_time) formData.append('scheduled_time', scheduled_time);
+        formData.append('status', postData.status);
+        if (mediaFiles[0]) formData.append('media', mediaFiles[0]);
+
+        res = await fetch(`${API}/posts/`, {
+          method: 'POST',
+          headers: authHeaders(),
+          body: formData,
+        });
+      } else {
+        res = await fetch(`${API}/posts/`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders() },
+          body: JSON.stringify(postData),
+        });
+      }
+
+      const data = await res.json();
+
+      if (res.ok || res.status === 201) {
+        if (mode === 'draft') showToast('Draft saved successfully!', 'success');
+        else if (mode === 'schedule') showToast('Post scheduled successfully! ✅', 'success');
+        else showToast('Post published now! 🚀', 'success');
+
+        if (mode !== 'draft') {
+          setTimeout(() => { clearForm(); }, 1000);
+        }
+      } else {
+        const errMsg = Object.values(data || {}).flat()[0] || 'Failed to create post';
+        showToast(errMsg, 'error');
+      }
+    } catch (err) {
+      showToast('Network error. Is the server running?', 'error');
+    } finally {
+      btn.classList.remove('loading');
+    }
+  }
+
+  function clearForm() {
+    document.getElementById('post-content').value = '';
+    selectedAccountIds = new Set();
+    selectedPlatforms = new Set();
+    mediaFiles = [];
+    document.querySelectorAll('.plat-btn').forEach(b => b.classList.remove('selected'));
+    renderAccountChips();
+    renderMediaPreview();
+    updatePreview();
+    updateSelectedCount();
+    document.getElementById('char-counter').textContent = '0 / 280';
+    document.getElementById('ai-panel').innerHTML = `<div class="ai-loading"><div class="dot"></div><div class="dot"></div><div class="dot"></div><span>Type content to get AI suggestions…</span></div>`;
+  }
+
+  // ── Toast ──
+  let toastTimer;
+  function showToast(msg, type = 'success') {
+    const t = document.getElementById('toast');
+    const m = document.getElementById('toast-msg');
+    m.textContent = msg;
+    t.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+  }
+</script>
+</body>
+</html>

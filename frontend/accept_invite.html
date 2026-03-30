@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Accept Invitation — SocialSync</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'DM Sans',sans-serif; background:#f8f6f3; min-height:100vh; display:flex; align-items:center; justify-content:center; }
+    .box { background:white; border-radius:16px; padding:40px; width:420px; box-shadow:0 8px 32px rgba(0,0,0,0.1); text-align:center; }
+    .logo { font-size:24px; font-weight:700; color:#13120f; margin-bottom:8px; }
+    .subtitle { font-size:14px; color:#716d68; margin-bottom:32px; }
+    h2 { font-size:20px; font-weight:600; margin-bottom:8px; }
+    .org-name { color:#c84b2f; font-weight:700; }
+    .field { text-align:left; margin-bottom:16px; }
+    label { font-size:13px; font-weight:500; color:#444; display:block; margin-bottom:6px; }
+    input { width:100%; padding:10px 14px; border:1.5px solid #e5e1db; border-radius:8px; font-size:14px; font-family:inherit; outline:none; }
+    input:focus { border-color:#c84b2f; }
+    .btn { width:100%; padding:12px; background:#c84b2f; color:white; border:none; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; margin-top:8px; }
+    .btn:hover { background:#b03d24; }
+    .login-link { margin-top:16px; font-size:13px; color:#716d68; }
+    .login-link a { color:#c84b2f; text-decoration:none; font-weight:500; }
+    .error { color:#dc2626; font-size:13px; margin-top:8px; }
+    .success { color:#16a34a; font-size:13px; margin-top:8px; }
+    .spinner { display:none; }
+  </style>
+</head>
+<body>
+<div class="box">
+  <div class="logo">SocialSync</div>
+  <div class="subtitle">AI-Powered Social Media Management</div>
+  <div id="content">
+    <div class="spinner" id="spinner">Loading...</div>
+  </div>
+</div>
+<script>
+const token = window.location.pathname.split('/')[2];
+const API = 'http://127.0.0.1:8000/api';
+
+async function checkInvite() {
+  const res = await fetch(`${API}/invitations/${token}/accept/`);
+  const data = await res.json();
+  
+  if (data.message === 'Please register first') {
+    showRegisterForm(data.email, data.org, token);
+  } else if (data.error) {
+    document.getElementById('content').innerHTML = `
+      <h2>❌ Invalid Invitation</h2>
+      <p style="color:#716d68;margin-top:8px;">${data.error}</p>
+      <a href="/login/" style="color:#c84b2f;text-decoration:none;display:block;margin-top:16px;">Go to Login</a>
+    `;
+  }
+}
+
+function showRegisterForm(email, org, token) {
+  document.getElementById('content').innerHTML = `
+    <h2>Join <span class="org-name">${org}</span></h2>
+    <p style="color:#716d68;font-size:13px;margin:8px 0 24px;">Create your account to accept the invitation</p>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="email" value="${email}" readonly style="background:#f5f5f5;">
+    </div>
+    <div class="field">
+      <label>Username</label>
+      <input type="text" id="username" placeholder="Choose a username">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="password" placeholder="Min. 8 characters">
+    </div>
+    <div class="field">
+      <label>Confirm Password</label>
+      <input type="password" id="password2" placeholder="Repeat password">
+    </div>
+    <button class="btn" onclick="register('${token}')">Create Account & Join</button>
+    <div id="msg"></div>
+    <div class="login-link">Already have an account? <a href="/login/?next=/accept-invite/${token}/">Login instead</a></div>
+  `;
+}
+
+async function register(token) {
+  const username = document.getElementById('username').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const password2 = document.getElementById('password2').value;
+  const msg = document.getElementById('msg');
+
+  if (!username || !password) { msg.innerHTML = '<p class="error">All fields required</p>'; return; }
+  if (password !== password2) { msg.innerHTML = '<p class="error">Passwords do not match</p>'; return; }
+  if (password.length < 8) { msg.innerHTML = '<p class="error">Password too short</p>'; return; }
+
+  msg.innerHTML = '<p style="color:#716d68;font-size:13px;">Creating account...</p>';
+
+  // Register
+  const res = await fetch(`${API}/auth/register/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({username, email, password, password2})
+  });
+  const data = await res.json();
+
+  if (!res.ok) {
+    msg.innerHTML = `<p class="error">${JSON.stringify(data)}</p>`;
+    return;
+  }
+
+  // Login to get token
+  const loginRes = await fetch(`${API}/auth/login/`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({username, password})
+  });
+  const loginData = await loginRes.json();
+  localStorage.setItem('access_token', loginData.access);
+  localStorage.setItem('refresh_token', loginData.refresh);
+
+  // Accept invite
+  const acceptRes = await fetch(`${API}/invitations/${token}/accept/`, {
+    headers: {'Authorization': `Bearer ${loginData.access}`}
+  });
+
+  msg.innerHTML = '<p class="success">✓ Account created! Joining organization...</p>';
+  setTimeout(() => window.location.href = '/dashboard/', 1500);
+}
+
+checkInvite();
+</script>
+</body>
+</html>
