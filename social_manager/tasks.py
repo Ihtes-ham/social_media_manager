@@ -453,19 +453,21 @@ def capture_growth_snapshots():
                 avg_reach = stats['total_impressions'] / stats['count'] if stats['count'] else 0
 
             # Create snapshot
-            AccountGrowthSnapshot.objects.create(
-                user=account.user,
+            AccountGrowthSnapshot.objects.update_or_create(
                 social_account=account,
-                followers_count=followers_count,
-                following_count=following_count,
-                posts_count=posts_count,
-                followers_gained=followers_gained,
-                followers_lost=followers_lost,
-                net_growth=net_growth,
-                growth_rate=round(growth_rate, 2),
-                average_engagement_rate=round(avg_engagement, 2),
-                average_reach=int(avg_reach),
-                snapshot_date=today
+                snapshot_date=today,
+                defaults={
+                    'user': account.user,
+                    'followers_count': followers_count,
+                    'following_count': following_count,
+                    'posts_count': posts_count,
+                    'followers_gained': followers_gained,
+                    'followers_lost': followers_lost,
+                    'net_growth': net_growth,
+                    'growth_rate': round(growth_rate, 2),
+                    'average_engagement_rate': round(avg_engagement, 2),
+                    'average_reach': int(avg_reach),
+                }
             )
 
             logger.info(f"Captured growth snapshot for {account.platform} account")

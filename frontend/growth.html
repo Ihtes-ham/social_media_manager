@@ -548,6 +548,7 @@
 
   // ── Growth Data ──
   async function loadGrowthData() {
+    // Transform paginated growth list into summary format
     const [chartData, growthRaw, accounts] = await Promise.all([
       apiFetch(`${API}/growth/chart/?days=${activeDays}`),
       apiFetch(`${API}/growth/?days=${activeDays}`),
@@ -557,11 +558,13 @@
     const by_platform = {};
     const platform_history = {};
     let total_followers = 0;
-    // Sort snapshots by date
+
     const sortedSnaps = [...snapshots].sort((a,b) => new Date(a.snapshot_date) - new Date(b.snapshot_date));
+
     sortedSnaps.forEach(s => {
       if (!platform_history[s.platform]) platform_history[s.platform] = [];
       platform_history[s.platform].push(s.followers_count || 0);
+
       by_platform[s.platform] = { 
         followers: s.followers_count || 0, 
         change: s.net_growth || 0, 
@@ -569,8 +572,9 @@
         history: platform_history[s.platform]
       };
     });
+
     Object.values(by_platform).forEach(p => total_followers += p.followers);
-    const growthSummary = { by_platform, total_followers, snapshots, growth_rate: 0, new_followers: 0 };
+const growthSummary = { by_platform, total_followers, snapshots, growth_rate: 0, new_followers: 0 };
     growthData = { chartData, growthSummary, accounts: accounts?.results || (Array.isArray(accounts) ? accounts : []) };
     renderHero(growthSummary, growthData.accounts);
     renderPlatformCards(growthSummary, growthData.accounts);

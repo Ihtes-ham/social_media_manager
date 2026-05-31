@@ -69,7 +69,7 @@ urlpatterns = [
     path('redoc/',           schema_view.with_ui('redoc',   cache_timeout=0), name='schema-redoc'),
 
     # ── Frontend Pages ────────────────────────────────────────────────────────
-    path('',              TemplateView.as_view(template_name='login.html'),       name='home'),
+    path('',              TemplateView.as_view(template_name='home.html'),       name='home'),
     path('login/',        TemplateView.as_view(template_name='login.html'),       name='login'),
     path('register/',     TemplateView.as_view(template_name='register.html'),    name='register'),
     path('dashboard/',    TemplateView.as_view(template_name='dashboard.html'),   name='dashboard'),

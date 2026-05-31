@@ -1287,7 +1287,7 @@
   // ── Boot ──
   (async function init() {
     if (!getToken()) { window.location.href = '/login/'; return; }
-    initChart([], [], []); // init empty chart immediately
+    // chart will init after data loads
     await Promise.all([
       loadProfile(),
       loadStats(),
