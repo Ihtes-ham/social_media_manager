@@ -1,0 +1,17 @@
+django==4.2.27
+celery
+django-celery-beat
+django-celery-results
+djangorestframework
+djangorestframework-simplejwt
+django-cors-headers
+django-cloudinary-storage
+drf-yasg
+django-cryptography
+reportlab
+requests-oauthlib
+nltk
+textblob
+google-genai
+tweepy
+django-redis
